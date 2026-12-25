@@ -34,8 +34,8 @@ spring:
           writetimeout: 5000
 
 server:
-  # No gateway route points here and nothing in this module maps a URL: the port
-  # serves /actuator only. This service's input is the queue.
+  # The gateway routes only /api/notifications/** (the caller's own inbox) here;
+  # everything else except /actuator/health is denied by SecurityConfig.
   port: 8091
 
 app:
