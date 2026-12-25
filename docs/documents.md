@@ -134,8 +134,7 @@ Never query another service's database for this.
 ## Letter requests (item 45)
 
 Employees request letters and HR reviews them. Draft generation is covered in "Letter drafts
-(item 46)" below; issue comes in a later item. All states already exist, so the lifecycle is
-explicit.
+(item 46)" and PDF rendering and issue in "Issuing letters (item 47)" below.
 
 ### Types, templates and facts
 
@@ -172,7 +171,9 @@ explicit.
 | GENERATING | HR queues a draft (item 46). |
 | DRAFT_READY | A draft was generated, or HR edited or approved one (item 46). |
 | GENERATION_FAILED | A draft job ran out of attempts (item 46). HR can generate again. |
-| ISSUED | A later issue item. The allowed moves are defined in `LetterStatus`. |
+| ISSUED | HR issues a verified PDF of the approved draft (item 47). Final. |
+
+The allowed moves are defined in `LetterStatus`. Preparing a PDF does not change the status.
 
 Each change is a compare-and-set on status and version, done in one transaction with a row in
 `letter_request_history`. That table records from, to, actor, reason and time, and is append-only
@@ -208,18 +209,21 @@ recipient and facts never leave the service.
 | `letter.requested` | `requestId`, `employeeId`, `letterType`, `status`, `version`, `missingFactCount`, `reviewerIds` |
 | `letter.reviewed` | the same, plus `outcome` (`APPROVED` or `REJECTED`) |
 | `letter.cancelled` | the same, plus `previousStatus` |
+| `document.letter.issued` | `requestId`, `employeeId`, `letterType`, `status` (`ISSUED`), `version`, `documentId`, `issuedAt` (item 47) |
 
 notification-service's inbox binds `letter.requested`, which notifies the active reviewers except
 the requester (link `/letters/review`), and `letter.reviewed`, which notifies the owner (link
-`/letters`). The rejection reason is not copied into the notification. notification-service's
+`/letters`). It also binds `document.letter.issued` (item 47), which tells the owner "Your letter
+is ready" (kind `LETTER_ISSUED`, link `/letters`, once per request). The rejection reason is not
+copied into the notification. notification-service's
 `TargetPath` contract enum gains `/letters` and `/letters/review`. The frontend notification link
 allowlist lives outside this item's scope, so until it is updated these notices show without an
 "Open" link.
 
 ## Letter drafts (item 46)
 
-HR turns an approved request into a draft, edits it if needed, and approves it. Nothing here
-issues a letter or sends it to the employee; issuing is a later item.
+HR turns an approved request into a draft, edits it if needed, and approves it. Approving a
+draft does not issue the letter; that is a separate HR action (item 47).
 
 ### Generators
 
@@ -340,6 +344,107 @@ Kotlin stdlib 2.2 and Jackson 2.21 at runtime. Jackson 2 sits beside Spring Boot
 MVC keeps using Jackson 3. No API of the service changes for existing clients; the new endpoints
 are additive.
 
+## Issuing letters (item 47)
+
+HR turns the approved draft into a PDF, checks it, and issues it. The employee then downloads the
+issued PDF. The PDF is not digitally signed, and says so in its footer; signing would need a
+separate implementation.
+
+### Flow
+
+1. **Prepare PDF** (`POST /review/{id}/pdf`, `{version, draftId}`). Only the approved draft that
+   is also the newest one can be prepared. This queues a durable render job in `letter_render`
+   with a fixed object key. Repeating the action for the same draft returns the existing render
+   (a partial unique index allows one queued, running or successful render per draft). The
+   request's status does not change.
+2. **Render worker.** It renders the PDF and writes it create-only (`If-None-Match: *`). It then
+   reads the stored object back, parses it and checks that every page carries the letter's
+   reference and draft version. Only then does it record the SHA-256, size, page count and
+   `generated_at`.
+   - Each attempt is bounded by `timeout`. Failures are retried with backoff up to
+     `max-attempts`, then the render fails and HR can prepare it again.
+   - A worker that stopped is taken over when its lease expires.
+   - A retry finds the object an earlier attempt stored (the write is refused), verifies it and
+     keeps it. Stored PDFs are never replaced.
+3. **Preview** (`GET /review/{id}/pdf/{renderId}/preview`). HR gets a short-lived signed URL to
+   the stored PDF.
+4. **Issue** (`POST /review/{id}/issue`, `{version, renderId}`). In one transaction:
+   - the request must be DRAFT_READY at that version, and the render must be finished and of the
+     draft that is still approved and newest;
+   - the stored object is read again, and its hash, size, PDF structure, page count and reference
+     must match;
+   - then the document is registered (category `EMPLOYMENT_LETTER`, so it also appears under My
+     documents), the immutable `letter_issue` row is written, the request moves to ISSUED (with
+     `issue_id`), history is recorded and `document.letter.issued` is published through the
+     outbox.
+
+   If storage is down the result is 503; a failed check gives 409. In both cases nothing changes.
+   Two concurrent issue clicks give one 200 and one 409.
+
+Editing or regenerating a draft clears its approval (item 46). A PDF of an older draft therefore
+can never be issued; it stays stored but unused. ISSUED is final: the draft workflow refuses any
+change afterwards, and `letter_issue` and finished `letter_render` rows are immutable by trigger.
+HR cannot prepare, preview or issue their own request.
+
+The owner and HR read the issued version with `GET /letters/{id}/issued` and download it with
+`GET /letters/{id}/issued/download`. The download goes through the document service's own checks
+and audit (`DOWNLOAD_URL`). Anyone else gets 404, as for a missing letter.
+
+Object keys are `documents/<owner>/letters/<requestId>/<renderId>/<file>.pdf` in the private
+`ems-documents` bucket. They are never returned to clients.
+
+### Renderer and layout
+
+- **Renderer.** `io.github.openhtmltopdf:openhtmltopdf-pdfbox` 1.4.1, the maintained fork of
+  Open HTML to PDF (released December 2026). It is LGPL-2.1-or-later and used unmodified as a
+  library. It renders HTML/CSS to PDF in pure Java on Apache PDFBox 3.0.8 (Apache-2.0); it also
+  brings `fontbox`, `xmpbox`, `pdfbox-io`, `de.rototor.pdfbox:graphics2d` 3.0.1 (Apache-2.0) and
+  `commons-logging` 1.3.6, which Spring Framework 7 also uses. It needs no browser, native
+  binaries or network.
+- **Alternatives considered.** Flying Saucer (also LGPL, uses OpenPDF) would also work. iText
+  pdfHTML is AGPL or commercial, so it was not used.
+- **Layout.** A server-owned, versioned file, `letters/pdf/letter-v1.xhtml`; renders record
+  `layout_version`. A future layout is a new file and number, and existing PDFs stay as they were.
+  It has an A4 page, an optional letterhead (`organisation-name`), the approved draft text as
+  paragraphs (blank lines separate paragraphs; single line breaks are kept), and a footer on every
+  page: reference, draft version, the date it was prepared, "Not digitally signed" and "Page X of
+  Y". `{{letter.date}}` becomes the date the PDF is prepared, in `zone`.
+- **Escaping and no fetching.** All text is escaped and placed through one-pass token
+  substitution, so letter content cannot add markup, styles, links or images. The renderer has no
+  base URI, a URI resolver that resolves nothing, and access control that refuses every external
+  resource before and after resolution. A test checks that a letter containing image, stylesheet
+  and `@import` URLs pointing at a local server makes no request.
+- **Fonts.** DejaVu Sans regular and bold are bundled (`letters/fonts`, Bitstream Vera licence
+  with public-domain DejaVu changes, `LICENSE-DejaVu.txt`) and embedded as subsets. Text is
+  checked before rendering: it must be Latin, Greek or Cyrillic (plus common punctuation and
+  symbols) and covered by the font. Otherwise "Prepare PDF" is refused with the code points, rather
+  than printing blank boxes. Scripts that need shaping, such as Sinhala, Tamil and Arabic, and CJK
+  are refused for now; supporting them needs a shaping-capable renderer and more fonts.
+
+### Configuration
+
+`ems.letters.render.*` (environment variables in brackets): `worker-enabled`
+(`LETTER_RENDER_WORKER_ENABLED`, `true`), `poll-interval` (`2s`), `lease` (`2m`), `timeout` (`45s`,
+must be shorter than `lease`), `max-attempts` (`3`), `retry-backoff` (`15s`, multiplied by the
+attempt number), `organisation-name` (`LETTER_ORGANISATION_NAME`, empty = no letterhead), `zone`
+(`LETTER_ZONE`, empty = the server's zone), `preview-url-ttl` (`5m`, at most `15m`). Issued
+downloads use `ems.documents.download-url-ttl`.
+
+Storage must be enabled (`ems.storage.*`). The PDF is written with the S3 client from ems-common's
+storage auto-configuration, and signed URLs come from its `StorageService`. ems-common itself is
+unchanged.
+
+### API
+
+| Method and path | Who |
+| --- | --- |
+| `GET /api/documents/letters/review/{id}/pdf` (renders, issuable render, issued version) | HR_MANAGER, SYSTEM_ADMIN |
+| `POST /api/documents/letters/review/{id}/pdf` (`{version, draftId}`), returns 202 | the same, not the owner |
+| `GET /api/documents/letters/review/{id}/pdf/{renderId}/preview` | the same, not the owner |
+| `POST /api/documents/letters/review/{id}/issue` (`{version, renderId}`) | the same, not the owner |
+| `GET /api/documents/letters/{id}/issued` | Owner, HR_MANAGER, SYSTEM_ADMIN; others 404 |
+| `GET /api/documents/letters/{id}/issued/download` | the same |
+
 ## Frontend
 
 Frontend changes (in the ems-frontend repository):
@@ -364,6 +469,14 @@ Frontend changes (in the ems-frontend repository):
     confirmation that approving does not issue the letter;
   - AI-assisted drafts and edits of them carry an "AI-assisted draft" label, the model and the
     template version; earlier versions stay readable.
+- Issuing (item 47), on `/letters/{id}`:
+  - HR (not on their own request), once the newest draft is approved: "Prepare PDF of draft vN",
+    the render status (polled while it runs), then the PDF's page count, size, template and layout
+    version and hash, "Preview PDF" and "Issue letter" with a confirmation;
+  - the owner and HR, once issued: an "Issued letter" section with the issued draft version, the
+    date, file details and hash, a "Download PDF" button and a note that it is not digitally
+    signed;
+  - draft and issued statuses stay distinct ("Draft ready for HR" is not the final letter).
 
 ## Verification
 
@@ -435,7 +548,36 @@ Letter drafts (item 46), in the same document-service run:
     approval is explicit and never issues the letter;
   - HR cannot draft their own request.
 
+Letter issue (item 47), in the same document-service and notification-service run:
+
+- `LetterPdfRendererTest` renders a 5-page fixture. It has a long hyphenated name in Latin, Greek
+  and Cyrillic, an unbroken 160-character word, Vietnamese, Czech, Turkish, currency symbols and
+  typographic quotes, markup-like text, and 40 paragraphs with line breaks. It writes
+  `target/letter-pdf-fixture/letter.pdf` and a PNG per page for visual inspection. It checks:
+  - the embedded fonts (only DejaVu Sans), the footer on every page and the escaped markup;
+  - that nothing is fetched from a local probe server;
+  - that Sinhala, Arabic and CJK are refused, as are leftover placeholders;
+  - that verification rejects another letter's PDF or bytes that are not a PDF.
+- `LetterIssueIntegrationTest` uses PostgreSQL and MinIO. It checks:
+  - preparing twice gives one render, and preparing does not change the status;
+  - the preview URL returns the recorded bytes;
+  - two concurrent issue clicks give exactly one issued version and one document;
+  - owner and HR downloads return the same bytes; another employee gets 404, and the review
+    routes are 403 for employees;
+  - the event payload carries no purpose, recipient or name;
+  - after an edit, the older PDF cannot be issued, and the new draft's PDF is issued;
+  - storage down on every attempt retries, then fails, leaving DRAFT_READY;
+  - storage down at issue gives 503, and a tampered stored object fails verification; nothing is
+    issued in either case;
+  - a retry after a write keeps the first object;
+  - a worker that died is taken over after its lease, with one object;
+  - Sinhala text is refused before rendering;
+  - HR cannot issue or preview their own request.
+- `LetterNoticeTest` covers the `document.letter.issued` notice.
+
 Prerequisites not exercised here:
+- the PDFs in other PDF readers (only PDFBox rendering and the browser's built-in viewer were
+  checked);
 - a real call to the AI provider (needs an API key; the adapter was exercised only against the
   local stub);
 - a real deployment;

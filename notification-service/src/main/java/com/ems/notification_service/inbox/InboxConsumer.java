@@ -52,7 +52,8 @@ public class InboxConsumer {
             "referral.status-changed",
             "event.cancellation-notice",
             "letter.requested",
-            "letter.reviewed");
+            "letter.reviewed",
+            "document.letter.issued");
 
     /** Every link a notification can carry. Checked again by the database constraint. */
     public static final Set<String> PATHS = Set.of(
@@ -301,6 +302,19 @@ public class InboxConsumer {
                                 ? "Your %s request is approved. The letter is prepared next; track it under Letters."
                                         .formatted(label)
                                 : "Your %s request was rejected. Open it to see the reason.".formatted(label),
+                        "/letters"));
+            }
+            case "document.letter.issued" -> {
+                if (!"ISSUED".equals(p.path("status").asString("")))
+                    throw new IllegalArgumentException("Invalid issued letter status");
+                UUID id = uuid(p, "requestId");
+                uuid(p, "documentId");
+                yield List.of(new Notice(
+                        id(p, "employeeId"),
+                        "letter.issued:" + id,
+                        "LETTER_ISSUED",
+                        "Your letter is ready",
+                        "Your %s has been issued. Download it under Letters.".formatted(letterLabel(p)),
                         "/letters"));
             }
             default -> null;

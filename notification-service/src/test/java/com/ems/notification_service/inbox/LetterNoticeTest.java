@@ -72,6 +72,28 @@ class LetterNoticeTest {
     }
 
     @Test
+    void anIssuedLetterNotifiesTheOwnerOnce() {
+        var docId = UUID.randomUUID().toString();
+        var issued = InboxConsumer.notices(
+                "document.letter.issued",
+                payload(Map.of(
+                        "status", "ISSUED", "version", 7, "documentId", docId, "issuedAt", "2026-12-25T10:00:00Z")));
+        assertThat(issued).singleElement().satisfies(n -> {
+            assertThat(n.recipient()).isEqualTo(8L);
+            assertThat(n.kind()).isEqualTo("LETTER_ISSUED");
+            assertThat(n.title()).isEqualTo("Your letter is ready");
+            assertThat(n.body()).contains("employment confirmation letter").doesNotContain(docId);
+            assertThat(n.path()).isEqualTo("/letters");
+            assertThat(n.dedupe()).isEqualTo("letter.issued:" + id);
+        });
+        assertThatThrownBy(() -> InboxConsumer.notices(
+                        "document.letter.issued", payload(Map.of("status", "DRAFT_READY", "documentId", docId))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> InboxConsumer.notices("document.letter.issued", payload(Map.of("status", "ISSUED"))))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void contradictoryOrUnknownValuesAreRejected() {
         assertThatThrownBy(() -> InboxConsumer.notices(
                         "letter.reviewed", payload(Map.of("outcome", "APPROVED", "status", "REJECTED"))))

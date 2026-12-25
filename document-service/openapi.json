@@ -1662,6 +1662,441 @@
           }
         }
       }
+    },
+    "/api/documents/letters/review/{id}/pdf": {
+      "get": {
+        "summary": "HR: PDF renders of this request, the render that can be issued (a finished render of the approved, newest draft), and the issued version if any.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "HR: queue a PDF of the approved, newest draft (durable job). Repeating it for the same draft returns the existing render. 409 if the draft is not the approved newest one, the version is stale, the text has characters the bundled fonts cannot print, or the letter is issued. HR cannot prepare their own request (403). Does not change the request's status.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/letters/review/{id}/pdf/{renderId}/preview": {
+      "get": {
+        "summary": "HR: a short-lived signed URL to a finished render, to check it before issuing. Not for the owner's own request.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "renderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/letters/review/{id}/issue": {
+      "post": {
+        "summary": "HR: issue the letter with a finished render of the approved, newest draft. The stored PDF is read back and checked (hash, size, PDF structure, the letter's reference on every page) before anything changes; then the document is registered, the issued version recorded, the request moves to ISSUED and document.letter.issued is published. 409 if the render is not of the approved draft, verification fails or it is already issued; 503 if storage is unavailable. HR cannot issue their own request (403). The PDF is not digitally signed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/letters/{id}/issued": {
+      "get": {
+        "summary": "Owner, HR_MANAGER, SYSTEM_ADMIN: the issued version of this letter. 404 for anyone else, or if it is not issued.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedLetter"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/letters/{id}/issued/download": {
+      "get": {
+        "summary": "Owner, HR_MANAGER, SYSTEM_ADMIN: a short-lived signed URL to the issued PDF, through the document's own access checks and audit. 404 for anyone else.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2157,7 +2592,7 @@
           "CANCELLED",
           "GENERATION_FAILED"
         ],
-        "description": "This version implements REQUESTED -> REJECTED / APPROVED_FOR_GENERATION / CANCELLED, and generation: APPROVED_FOR_GENERATION / GENERATION_FAILED / DRAFT_READY -> GENERATING -> DRAFT_READY or GENERATION_FAILED. ISSUED is reached by later issue work."
+        "description": "REQUESTED -> REJECTED / APPROVED_FOR_GENERATION / CANCELLED; generation: APPROVED_FOR_GENERATION / GENERATION_FAILED / DRAFT_READY -> GENERATING -> DRAFT_READY or GENERATION_FAILED; issue: DRAFT_READY -> ISSUED once a verified PDF of the approved draft is stored. PDF rendering itself does not change the status."
       },
       "Fact": {
         "type": "object",
@@ -2911,6 +3346,314 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "PrepareBody": {
+        "type": "object",
+        "required": [
+          "version",
+          "draftId"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "draftId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "IssueBody": {
+        "type": "object",
+        "required": [
+          "version",
+          "renderId"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "renderId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RenderStatus": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "SUCCEEDED",
+          "FAILED"
+        ]
+      },
+      "LetterRender": {
+        "type": "object",
+        "description": "One PDF render job and, once SUCCEEDED, the stored, read-back result. The object key is never returned.",
+        "required": [
+          "id",
+          "draftId",
+          "draftVersion",
+          "templateVersion",
+          "status",
+          "attempts",
+          "maxAttempts",
+          "lastError",
+          "requestedBy",
+          "createdAt",
+          "finishedAt",
+          "layoutVersion",
+          "renderer",
+          "fileName",
+          "sha256",
+          "sizeBytes",
+          "pageCount",
+          "generatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftVersion": {
+            "type": "integer"
+          },
+          "templateVersion": {
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RenderStatus"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "maxAttempts": {
+            "type": "integer"
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "layoutVersion": {
+            "type": "integer"
+          },
+          "renderer": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sizeBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "pageCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "generatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "IssuedLetter": {
+        "type": "object",
+        "description": "The immutable issued version.",
+        "required": [
+          "requestId",
+          "documentId",
+          "renderId",
+          "draftId",
+          "draftVersion",
+          "aiAssisted",
+          "templateVersion",
+          "layoutVersion",
+          "fileName",
+          "sizeBytes",
+          "pageCount",
+          "sha256",
+          "generatedAt",
+          "issuedBy",
+          "issuedAt"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "renderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draftVersion": {
+            "type": "integer"
+          },
+          "aiAssisted": {
+            "type": "boolean"
+          },
+          "templateVersion": {
+            "type": "integer"
+          },
+          "layoutVersion": {
+            "type": "integer"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageCount": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "issuedBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PdfOverview": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "status",
+          "requestVersion",
+          "approvedDraftId",
+          "approvedDraftVersion",
+          "canPrepare",
+          "activeRender",
+          "issuableRender",
+          "renders",
+          "issued"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LetterStatus"
+          },
+          "requestVersion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "approvedDraftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "approvedDraftVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "canPrepare": {
+            "type": "boolean",
+            "description": "A PDF of the approved draft can be queued now."
+          },
+          "activeRender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LetterRender"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issuableRender": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LetterRender"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A finished render of the approved, newest draft."
+          },
+          "renders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterRender"
+            }
+          },
+          "issued": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssuedLetter"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

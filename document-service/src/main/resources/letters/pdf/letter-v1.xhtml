@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Letter layout version 1. Server-owned: every ${...} token is replaced with escaped text by
+     LetterPdfRenderer; letter content can never add markup, styles, links or images. Fonts are
+     the bundled DejaVu Sans files; nothing is fetched from anywhere. -->
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>${title}</title>
+<meta name="subject" content="${title}"/>
+<style>
+@page {
+  size: A4;
+  margin: 25mm 22mm 28mm 22mm;
+  @bottom-center { content: element(footer); }
+}
+html, body { font-family: 'Letter Sans'; font-size: 10.5pt; line-height: 1.5; color: #111111; }
+body { margin: 0; }
+.letterhead { border-bottom: 1px solid #555555; padding-bottom: 6pt; margin-bottom: 18pt; }
+.organisation { font-weight: bold; font-size: 13pt; }
+.body p { margin: 0 0 10pt 0; orphans: 2; widows: 2; }
+.body, .letterhead, .footer { word-wrap: break-word; overflow-wrap: break-word; }
+.footer { position: running(footer); font-size: 7.5pt; color: #555555; text-align: center; line-height: 1.35; }
+.page-number:before { content: "Page " counter(page) " of " counter(pages); }
+</style>
+</head>
+<body>
+<div class="footer">
+  <div>Reference ${reference} · Draft v${draftVersion} · Prepared ${preparedOn} · Not digitally signed</div>
+  <div class="page-number"></div>
+</div>
+${letterhead}
+<div class="body">
+${paragraphs}
+</div>
+</body>
+</html>
