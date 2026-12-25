@@ -45,3 +45,23 @@ ems:
       enabled: ${DOCUMENTS_PURGE_ENABLED:false}
       interval: ${DOCUMENTS_PURGE_INTERVAL:1h}
       batch-size: ${DOCUMENTS_PURGE_BATCH_SIZE:50}
+  letters:
+    # Draft generation (item 46). The template generator is deterministic and always available.
+    # AI-assisted wording is optional, off by default, and only runs when HR picks it.
+    generation:
+      worker-enabled: ${LETTER_GENERATION_WORKER_ENABLED:true}
+      poll-interval: ${LETTER_GENERATION_POLL_INTERVAL:2s}
+      lease: ${LETTER_GENERATION_LEASE:3m}
+      timeout: ${LETTER_GENERATION_TIMEOUT:60s}
+      max-attempts: ${LETTER_GENERATION_MAX_ATTEMPTS:3}
+      retry-backoff: ${LETTER_GENERATION_RETRY_BACKOFF:30s}
+      ai:
+        enabled: ${LETTER_AI_ENABLED:false}
+        provider: anthropic
+        # Check against the provider's current model list before enabling in an environment.
+        model: ${LETTER_AI_MODEL:claude-opus-5-6}
+        # Server-side secret only (environment / secret store). Never commit it.
+        api-key: ${LETTER_AI_API_KEY:}
+        base-url: ${LETTER_AI_BASE_URL:}
+        max-tokens: ${LETTER_AI_MAX_TOKENS:4000}
+        share-purpose: ${LETTER_AI_SHARE_PURPOSE:true}

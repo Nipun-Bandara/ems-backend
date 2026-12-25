@@ -133,8 +133,9 @@ Never query another service's database for this.
 
 ## Letter requests (item 45)
 
-Employees request letters and HR reviews them. Generation and issue come in later items. Their
-states already exist, so the lifecycle is explicit now.
+Employees request letters and HR reviews them. Draft generation is covered in "Letter drafts
+(item 46)" below; issue comes in a later item. All states already exist, so the lifecycle is
+explicit.
 
 ### Types, templates and facts
 
@@ -168,7 +169,10 @@ states already exist, so the lifecycle is explicit now.
 | REJECTED | HR rejects, with a required reason. |
 | APPROVED_FOR_GENERATION | HR approves. |
 | CANCELLED | The owner cancels while REQUESTED or APPROVED_FOR_GENERATION. |
-| GENERATING, DRAFT_READY, ISSUED, GENERATION_FAILED | Later generation and issue items. The allowed moves are defined in `LetterStatus`. |
+| GENERATING | HR queues a draft (item 46). |
+| DRAFT_READY | A draft was generated, or HR edited or approved one (item 46). |
+| GENERATION_FAILED | A draft job ran out of attempts (item 46). HR can generate again. |
+| ISSUED | A later issue item. The allowed moves are defined in `LetterStatus`. |
 
 Each change is a compare-and-set on status and version, done in one transaction with a row in
 `letter_request_history`. That table records from, to, actor, reason and time, and is append-only
@@ -212,6 +216,130 @@ the requester (link `/letters/review`), and `letter.reviewed`, which notifies th
 allowlist lives outside this item's scope, so until it is updated these notices show without an
 "Open" link.
 
+## Letter drafts (item 46)
+
+HR turns an approved request into a draft, edits it if needed, and approves it. Nothing here
+issues a letter or sends it to the employee; issuing is a later item.
+
+### Generators
+
+`LetterDraftGenerator` is provider-neutral. A generator sees only `DraftInput`: the letter type,
+the approved template version (with its `{{placeholders}}`), the allowed and required placeholder
+names and, optionally, the employee's purpose text. It returns structured `DraftFields`
+(`subject`, `salutation`, `paragraphs[]`, `closing`) that still contain placeholders. The service
+then fills the placeholders from the **approved facts snapshot** (and the request's recipient and
+purpose). `{{letter.date}}` stays a placeholder until issue. A fact missing from the snapshot
+fails the job; it is never left blank or guessed.
+
+| Generator | When | What leaves the service |
+| --- | --- | --- |
+| `TEMPLATE` (`TemplateDraftGenerator`) | Default; always available, including when AI is off or down. Deterministic: the approved template version, paragraph by paragraph. | Nothing. |
+| `AI` (`AnthropicDraftGenerator`) | Only when HR explicitly picks it and the adapter is configured. | The letter type, the template text with placeholders, the placeholder names and, if `share-purpose` is on, the employee's purpose text. No name, date, email, id or other employee fact. |
+
+The AI adapter uses Anthropic's Messages API through the official Java SDK
+(`com.anthropic:anthropic-java`) with JSON structured output (`output_config.format`). The model
+is a setting. The default, `claude-opus-5-6`, was checked against Anthropic's models overview
+and structured-outputs pages in December 2026 (current, supports structured outputs). Check it
+again before enabling AI in an environment. SDK retries are off (`maxRetries(0)`): the job queue
+owns retries. No server-side refusal fallback is configured; a refusal fails the attempt
+(`provider_refused`) and HR can use the template generator.
+
+Provider data handling: prompts and outputs are processed by the provider under the
+organisation's API agreement and retention settings. With structured outputs, the provider
+caches the JSON schema (field names only, no employee data) for up to 24 hours. Check the
+organisation's data-retention settings before enabling AI.
+
+Untrusted input: the template and the purpose are passed as delimited data
+(`<template>`, `<untrusted_purpose>`), with `<` and `>` replaced, and the system prompt says to
+ignore instructions in them. The output is not trusted either. `DraftRules.validateGenerated`
+rejects a draft that:
+- misses a required placeholder or uses one the template does not have, or writes a malformed one;
+- writes digits outside placeholders (dates, years, amounts, ids);
+- contains contact details, links, money, markup or line breaks inside a field;
+- makes employment claims the snapshot does not carry (salary, title words such as senior or
+  engineer, contract type, years of service, opinions such as "excellent" or "recommend", and so
+  on).
+
+A rejected draft is not stored. The job records `validation_failed` with the rule that failed
+(never the draft text), and the attempt is retried until the attempt limit.
+
+### Configuration
+
+`ems.letters.generation.*` (environment variables in brackets):
+
+| Setting | Default | |
+| --- | --- | --- |
+| `worker-enabled` (`LETTER_GENERATION_WORKER_ENABLED`) | `true` | Runs the job worker in this instance. |
+| `poll-interval` | `2s` | |
+| `lease` | `3m` | How long an attempt holds a job before another worker may take it over. |
+| `timeout` | `60s` | Hard limit for one generator call. Must be shorter than `lease`. |
+| `max-attempts` | `3` | 1-10. |
+| `retry-backoff` | `30s` | Multiplied by the attempt number. |
+| `ai.enabled` (`LETTER_AI_ENABLED`) | `false` | |
+| `ai.model` (`LETTER_AI_MODEL`) | `claude-opus-5-6` | |
+| `ai.api-key` (`LETTER_AI_API_KEY`) | empty | Server-side secret only. AI stays off without it. |
+| `ai.base-url` (`LETTER_AI_BASE_URL`) | empty | For a proxy or a test stub. |
+| `ai.max-tokens` | `4000` | |
+| `ai.share-purpose` (`LETTER_AI_SHARE_PURPOSE`) | `true` | Set to `false` to send no employee-written text at all. |
+
+The key is never logged, stored, put in an error or returned to a client. `GenerationProperties`
+prints it as hidden. Logs carry job and request ids, the generator kind and failure codes only.
+
+### Jobs
+
+`letter_generation_job` is durable:
+- `job_key` is `<requestId>:v<request version>` and is unique.
+- A partial unique index allows one QUEUED or RUNNING job per request.
+- Queuing is a compare-and-set on the request (to GENERATING).
+
+So a repeated or concurrent "generate" creates exactly one job, and the others get 409.
+
+The worker claims a due job with `FOR UPDATE SKIP LOCKED` and a new lease token. Each attempt:
+- is bounded by `timeout`;
+- on a timeout, provider error or validation failure, is requeued with backoff while attempts
+  remain;
+- otherwise fails the job and moves the request to GENERATION_FAILED.
+
+Restart recovery: a RUNNING job whose lease expired (its worker stopped) is taken over by the next
+claim as a new attempt. If it has no attempts left, it is failed as `worker_lost`. A worker that
+finishes after losing its lease changes nothing. A job can produce at most one draft (unique
+index).
+
+### Drafts
+
+`letter_draft` versions are immutable (append-only trigger). Each keeps:
+- `source` (`TEMPLATE`, `AI`, `HR_EDIT`) and `ai_assisted`;
+- `generator_id` and `model`;
+- the template id and version;
+- the job id;
+- for an edit, `based_on_draft_id`;
+- the structured fields and the rendered body.
+
+An HR edit is a new version. It inherits the AI-assisted label, the generator and the model. It
+must keep every approved fact and the recipient exactly as approved, and may keep no placeholder
+other than `{{letter.date}}`.
+
+`letter_draft_approval` records HR's explicit approval of one draft version, and is append-only.
+`letter_request.current_draft_id` and `approved_draft_id` point at the newest and the approved
+draft. A newer draft (an edit or a regeneration) withdraws the approval. HR cannot generate, edit
+or approve a draft of their own request. Drafts are HR-only; the employee sees the status and the
+history only.
+
+| Method and path | Who |
+| --- | --- |
+| `GET /api/documents/letters/review/{id}/generation` (generators, jobs, drafts) | HR_MANAGER, SYSTEM_ADMIN |
+| `POST /api/documents/letters/review/{id}/generate` (`{version, generator: TEMPLATE or AI}`), returns 202 | HR_MANAGER, SYSTEM_ADMIN, not the owner |
+| `POST /api/documents/letters/review/{id}/drafts/{draftId}/edit` (`{version, body}`) | the same |
+| `POST /api/documents/letters/review/{id}/drafts/{draftId}/approve` (`{version}`) | the same |
+
+### New dependency
+
+`com.anthropic:anthropic-java` 3.27.0 (MIT), document-service only. It brings OkHttp 4.12,
+Kotlin stdlib 2.2 and Jackson 2.21 at runtime. Jackson 2 sits beside Spring Boot 4's Jackson 3
+(different packages, `com.fasterxml` and `tools.jackson`) and is used only inside the SDK. Spring
+MVC keeps using Jackson 3. No API of the service changes for existing clients; the new endpoints
+are additive.
+
 ## Frontend
 
 Frontend changes (in the ems-frontend repository):
@@ -228,6 +356,14 @@ Frontend changes (in the ems-frontend repository):
     and cancel or HR approve and reject;
   - `/letters/review` is the HR queue. It is checked on the server through `permissions`, and the
     API enforces the same rule on every call.
+- Letter drafts (item 46), on `/letters/{id}` for HR (not on their own request):
+  - "Generate from template" is always offered; "Generate AI-assisted draft" is shown with what it
+    sends outside, or as not configured;
+  - generation status polls while a job is queued or running, with attempts and the last error;
+  - an editable preview saves edits as new versions, and an "Approve draft" control asks for
+    confirmation that approving does not issue the letter;
+  - AI-assisted drafts and edits of them carry an "AI-assisted draft" label, the model and the
+    template version; earlier versions stay readable.
 
 ## Verification
 
@@ -279,9 +415,29 @@ TESTCONTAINERS_RYUK_DISABLED=true mvn -B -pl ems-common,api-gateway,document-ser
   - cancel works;
   - templates are versioned, validated and immutable.
 - `LetterNoticeTest` checks the notification templates.
-- `LetterBrowserFixtureTest` is opt-in (`LETTER_BROWSER_FIXTURE=true`).
+- `LetterBrowserFixtureTest` is opt-in (`LETTER_BROWSER_FIXTURE=true`; add
+  `LETTER_BROWSER_AI=true` for a local stub of the AI provider).
+
+Letter drafts (item 46), in the same document-service run:
+
+- `LetterGenerationIntegrationTest` uses the real SDK client against a local stub of the Messages
+  API, so no external API is called. It checks that:
+  - the template generator drafts from fixture facts with no external call;
+  - 4 concurrent and 2 later repeated "generate" actions create one job;
+  - a provider timeout retries, then fails the request, and the template generator still works
+    afterwards;
+  - an expired lease is taken over after a simulated restart, a job with no attempts left fails as
+    `worker_lost`, and a stale worker changes nothing;
+  - an answer with invented facts (year, salary, "Senior Engineer") fails validation and stores no
+    draft;
+  - the provider receives no employee facts, and the key appears in no client payload or log;
+  - HR edits create immutable versions, an edit that drops an approved fact is refused, and
+    approval is explicit and never issues the letter;
+  - HR cannot draft their own request.
 
 Prerequisites not exercised here:
+- a real call to the AI provider (needs an API key; the adapter was exercised only against the
+  local stub);
 - a real deployment;
 - the Docker image build;
 - the production retention job against live data;
