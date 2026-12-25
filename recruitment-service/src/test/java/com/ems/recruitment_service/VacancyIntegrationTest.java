@@ -279,4 +279,33 @@ class VacancyIntegrationTest {
         call(get("/api/recruitment/departments"), "EMPLOYEE", null)
                 .andExpect(jsonPath("$[0].departmentId").value(12));
     }
+
+    @Autowired
+    com.ems.recruitment_service.dashboard.DashboardFeed dashboardFeed;
+
+    @Test
+    void dashboardReplaySendsPublishedVacanciesInTheLiveEventShape() throws Exception {
+        String draft = create(input());
+        String open = create(input());
+        move(open, "open", 0).andExpect(status().isOk());
+        UUID rebuild = UUID.randomUUID();
+        dashboardFeed.handle(new com.ems.common.event.EventEnvelope<>(
+                UUID.randomUUID(),
+                "dashboard.rebuild.requested",
+                Instant.now(),
+                null,
+                json.valueToTree(Map.of("rebuildId", rebuild, "sources", List.of("recruitment"), "resume", Map.of()))));
+        var page = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE type='dashboard.snapshot'", String.class));
+        assertThat(page.path("rebuildId").asText()).isEqualTo(rebuild.toString());
+        assertThat(page.path("done").asBoolean()).isTrue();
+        assertThat(page.path("items").size()).isEqualTo(1);
+        var item = page.path("items").get(0);
+        assertThat(item.path("kind").asText()).isEqualTo("vacancy");
+        var opened = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE type='vacancy.opened'", String.class));
+        // Same fields and values as the live event, so one projection mapping serves both.
+        assertThat(item.path("data")).isEqualTo(opened);
+        assertThat(page.toString()).doesNotContain(draft);
+    }
 }

@@ -20,16 +20,19 @@ public class ClaimService {
     private final JdbcTemplate jdbc;
     private final EmployeeScopeStore scope;
     private final OutboxPublisher outbox;
+    private final tools.jackson.databind.json.JsonMapper json;
     private final String currency;
 
     public ClaimService(
             JdbcTemplate jdbc,
             EmployeeScopeStore scope,
             OutboxPublisher outbox,
+            tools.jackson.databind.json.JsonMapper json,
             @Value("${ems.claims.currency:LKR}") String currency) {
         this.jdbc = jdbc;
         this.scope = scope;
         this.outbox = outbox;
+        this.json = json;
         this.currency = Currency.getInstance(currency).getCurrencyCode();
         if (Currency.getInstance(currency).getDefaultFractionDigits() != 2)
             throw new IllegalArgumentException("Claims require a currency with two minor-unit digits");
@@ -137,7 +140,10 @@ public class ClaimService {
         pending(claim, input.version());
         jdbc.update("UPDATE claim SET status='WITHDRAWN',version=version+1,updated_at=now() WHERE id=?", id);
         history(id, actor, "WITHDRAWN", "", claim.version() + 1);
-        return load(id, actor, false, false);
+        var result = load(id, actor, false, false);
+        // New lifecycle event: without it a withdrawn claim would stay pending in other services.
+        publish(result, "withdrawn");
+        return result;
     }
 
     public List<Claim> inbox(long actor) {
@@ -176,8 +182,13 @@ public class ClaimService {
         return result;
     }
 
+    /** The claim, plus the additive reviewerIds field: who may review it now (empty once decided). */
     private void publish(Claim claim, String action) {
-        outbox.publish("claim", claim.id().toString(), "claim." + action, claim);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> payload = json.convertValue(claim, java.util.LinkedHashMap.class);
+        payload.put(
+                "reviewerIds", claim.status() == Status.SUBMITTED ? scope.reviewers(claim.employeeId()) : List.of());
+        outbox.publish("claim", claim.id().toString(), "claim." + action, payload);
     }
 
     private void pending(Claim claim, long version) {

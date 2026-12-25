@@ -94,6 +94,20 @@ public class EmployeeScopeStore {
  AND (e.reporting_manager_user_id=p.user_id OR r.role='HR_MANAGER'))
  """;
 
+    /**
+     * Everyone the inbox predicate currently admits for this employee's claims, by the same SQL.
+     * Published with submitted claims so the dashboard never re-derives review permissions.
+     */
+    public java.util.List<Long> reviewers(long employee) {
+        return jdbc.queryForList(
+                "SELECT cand.user_id FROM employee_projection cand WHERE "
+                        + ELIGIBLE.replace("p.user_id=?", "p.user_id=cand.user_id")
+                                .replace("c.employee_id", "?::bigint")
+                        + " ORDER BY cand.user_id",
+                Long.class,
+                employee);
+    }
+
     public boolean eligible(long employee, long actor) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT " + ELIGIBLE + " FROM (SELECT ?::bigint employee_id) c", Boolean.class, actor, employee));

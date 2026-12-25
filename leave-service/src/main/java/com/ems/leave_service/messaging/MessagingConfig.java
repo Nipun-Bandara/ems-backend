@@ -16,6 +16,12 @@ public class MessagingConfig {
     public Declarables leaveTopology() {
         return QueueFactory.declare(
                 "leave",
-                List.of("leave.workflow.step", "user.verified", "user.assignment.updated", "employee.profile.updated"));
+                List.of(
+                        "leave.workflow.step",
+                        "user.verified",
+                        "user.assignment.updated",
+                        "employee.profile.updated",
+                        com.ems.leave_service.dashboard.DashboardFeed.REQUESTED,
+                        com.ems.leave_service.dashboard.DashboardFeed.CONTINUE));
     }
 }

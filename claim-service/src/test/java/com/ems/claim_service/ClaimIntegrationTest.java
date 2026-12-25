@@ -181,6 +181,60 @@ class ClaimIntegrationTest {
         assertThat(transition(second, 104, "withdraw", 2, "")).isEqualTo(200);
         assertThat(transition(second, 104, "withdraw", 2, "")).isEqualTo(200);
         assertThat(transition(second, 204, "approve", 2, "")).isEqualTo(409);
+        // Dashboard contract: submitted carries the current reviewers; decisions and the new
+        // withdrawn event (published once, not on the idempotent repeat) carry none.
+        var submitted = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE aggregate_id=? AND type='claim.submitted'",
+                String.class,
+                second));
+        assertThat(submitted.path("reviewerIds").toString()).isEqualTo("[204]");
+        assertThat(submitted.path("version").asLong()).isEqualTo(2);
+        var withdrawn = jdbc.queryForList(
+                "SELECT payload::text FROM outbox_event WHERE aggregate_id=? AND type='claim.withdrawn'",
+                String.class,
+                second);
+        assertThat(withdrawn).hasSize(1);
+        assertThat(json.readTree(withdrawn.getFirst()).path("status").asText()).isEqualTo("WITHDRAWN");
+        assertThat(json.readTree(withdrawn.getFirst()).path("reviewerIds").toString())
+                .isEqualTo("[]");
+        var rejected = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE aggregate_id=? AND type='claim.rejected'",
+                String.class,
+                id));
+        assertThat(rejected.path("reviewerIds").toString()).isEqualTo("[]");
+    }
+
+    @Autowired
+    com.ems.claim_service.dashboard.DashboardFeed dashboardFeed;
+
+    @Test
+    void dashboardReplayOmitsDraftsAndCarriesReviewers() throws Exception {
+        String draft = saved(107, 207);
+        String pending = saved(108, 208);
+        assertThat(transition(pending, 108, "submit", 1, "")).isEqualTo(200);
+        UUID rebuild = UUID.randomUUID();
+        dashboardFeed.handle(new com.ems.common.event.EventEnvelope<>(
+                UUID.randomUUID(),
+                "dashboard.rebuild.requested",
+                java.time.Instant.now(),
+                null,
+                json.valueToTree(Map.of("rebuildId", rebuild, "sources", List.of("claim"), "resume", Map.of()))));
+        var page = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE type='dashboard.snapshot' AND aggregate_id=?",
+                String.class,
+                rebuild.toString()));
+        assertThat(page.path("done").asBoolean()).isTrue();
+        var byId = new java.util.HashMap<String, tools.jackson.databind.JsonNode>();
+        for (var item : page.path("items"))
+            byId.put(item.path("data").path("id").asText(), item.path("data"));
+        assertThat(byId).doesNotContainKey(draft).containsKey(pending);
+        assertThat(byId.get(pending).path("status").asText()).isEqualTo("SUBMITTED");
+        assertThat(byId.get(pending).path("reviewerIds").toString()).isEqualTo("[208]");
+        assertThat(page.path("total").asLong())
+                .isEqualTo(jdbc.queryForObject("SELECT count(*) FROM claim WHERE status<>'DRAFT'", Long.class));
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM outbox_event WHERE type='dashboard.replay.claim'", Integer.class))
+                .isZero();
     }
 
     @Test
