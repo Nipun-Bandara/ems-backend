@@ -4,6 +4,7 @@ import com.ems.common.error.ErrorResponseWriter;
 import com.ems.common.security.GatewayAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -46,7 +47,14 @@ public class SecurityConfig {
                                 "You do not have permission to access this resource")))
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
+                        .requestMatchers("/api/recruitment/admin/departments")
+                        .hasRole("SYSTEM_ADMIN")
                         .requestMatchers("/api/recruitment/admin/**")
+                        .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
+                        // Refused before the body is read, so employees get 403 rather than 400.
+                        .requestMatchers(HttpMethod.POST, "/api/recruitment/vacancies/**")
+                        .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/recruitment/vacancies/**")
                         .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
                         .anyRequest()
                         .authenticated())

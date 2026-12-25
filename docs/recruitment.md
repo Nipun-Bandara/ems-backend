@@ -1,4 +1,4 @@
-# Recruitment foundation — items 36–38
+# Recruitment — items 36–38
 
 ## PR description and compatibility
 
@@ -50,39 +50,58 @@ uses common GatewayAuthenticationFilter and must be reachable only on the privat
 service network. Sending X-User headers directly to the service is trusted traffic,
 not a public authentication mechanism. CORS/rate limiting remain at the gateway.
 
-## Item 37 contract: vacancies (future)
+## Item 37: vacancies (implemented)
 
-All paths below are relative to `/api/recruitment`. IDs are server-generated UUIDs;
-versions are nonnegative integers starting at 0. Timestamps are UTC ISO-8601.
+Branch `feat/vacancies`. This replaces the vacancy contract drafted in item 36 where
+they differ: there is no CANCELLED state, writes share `/api/recruitment/vacancies`
+instead of `/admin/vacancies`, and `departmentId` is required to publish.
+The machine-readable contract is `recruitment-service/openapi.json`.
 
-Vacancy fields: `id`, `title` (trimmed, 1–200), `description` (1–10000), optional
-`departmentId` (positive reference only), `status`, `version`, `createdByUserId`,
-`createdAt`, `updatedAt`. Never embed candidates or referral counts in employee views.
+| API (under `/api/recruitment`) | Access | Behaviour |
+| --- | --- | --- |
+| GET `/vacancies` | Any authenticated user | Paginated. Employees get only OPEN, unexpired rows; HR/admin get all. Filters `published`, `status`, `departmentId`, `employmentType`, `q`, `page` (from 0), `limit` (1–100, default 20) |
+| GET `/vacancies/{id}` | Any authenticated user | 404 for employees unless OPEN and unexpired |
+| POST `/vacancies` | HR_MANAGER, SYSTEM_ADMIN | 201 DRAFT |
+| PUT `/vacancies/{id}` | HR_MANAGER, SYSTEM_ADMIN | Requires `version`; DRAFT or OPEN |
+| POST `/vacancies/{id}/open`, `/close` | HR_MANAGER, SYSTEM_ADMIN | Body `{version}` |
+| GET `/departments` | Any authenticated user | Active departments from the local projection |
+| PUT `/admin/departments` | SYSTEM_ADMIN | Backfill `{asOf, departments:[{departmentId,name}]}` |
 
-| API | Access and contract |
-| --- | --- |
-| POST `/admin/vacancies` | HR/admin; `{title,description,departmentId?}`; 201 vacancy in DRAFT, Location header |
-| PUT `/admin/vacancies/{id}` | HR/admin; `{version,title,description,departmentId?}`; edit DRAFT only; 200 vacancy |
-| GET `/admin/vacancies` | HR/admin; optional status; paginated vacancy metadata including drafts |
-| GET `/admin/vacancies/{id}` | HR/admin; 200 vacancy |
-| POST `/admin/vacancies/{id}/transitions` | HR/admin; `{version,status,reason?}`; 200 updated vacancy |
-| GET `/vacancies` | Authenticated employees; OPEN only; paginated safe vacancy metadata |
-| GET `/vacancies/{id}` | Authenticated employees; OPEN only; otherwise 404 |
+Lifecycle is `DRAFT → OPEN → CLOSED`. CLOSED is terminal and nothing is hard-deleted.
+A draft needs only title and description. Opening, and every edit while OPEN, requires
+an active department, location, employment type, 1–1000 openings and a closing date
+from today to two years ahead. The closing date is inclusive in
+`RECRUITMENT_TIMEZONE` (default `Asia/Colombo`). Expiry is evaluated on read: the
+status stays OPEN and no event is emitted.
 
-Lifecycle: `DRAFT → OPEN`, `DRAFT → CANCELLED`, `OPEN → CLOSED`,
-`OPEN → CANCELLED`. CLOSED/CANCELLED are terminal; no reopening or hard deletion.
-Closing stops new referrals but allows review of existing submitted referrals.
-Cancelling requires a nonblank reason and atomically rejects remaining SUBMITTED
-or UNDER_REVIEW referrals with reason `VACANCY_CANCELLED`; DRAFT referrals can
-only be withdrawn afterward. It must not silently delete candidate data.
+Stale versions and disallowed transitions return 409. Each change writes
+`vacancy_audit` (actor, action, version, snapshot) in the same transaction.
+`vacancy.opened`, `vacancy.updated` and `vacancy.closed` go through the outbox; edits to
+drafts emit nothing, and payloads omit the description. Text is stored as plain text
+and rendered escaped; control characters are rejected.
 
-Every mutation checks the expected version under a row lock/atomic compare and
-increments it once. Stale versions or disallowed transitions return 409. Retrying
-with a stale version returns 409; clients refetch before retrying. Validation is
-400, unknown/inaccessible records 404, authorization failure 403. Store audit
-actor, before/after state, reason, version and timestamp transactionally with
-minimal outbox events (`vacancy.created`, `vacancy.status.changed`). Events must
-not contain candidate PII. References never imply cross-database foreign keys.
+**For item 38:** call `VacancyService.requireAcceptingReferrals(id)` inside the
+submission transaction (it row-locks against a concurrent close), and reference
+`vacancy(id)` with `ON DELETE RESTRICT`. No referral endpoint exists yet, so refusal of a
+real referral cannot be exercised end to end until then.
+
+### Department projection and rollout
+
+`department_projection` holds id, name, deleted flag and `source_at`, its version
+(the event's `occurredAt`, or the snapshot's `asOf`). Older data never overwrites newer
+data. The `recruitment.q` queue consumes `department.created`, `.renamed` and `.deleted`.
+A backfill must list **every** department: known ones it omits are marked deleted if the
+snapshot is newer. There is no cross-database query or foreign key.
+
+1. Deploy recruitment-service so that `recruitment.q` is bound.
+2. With a SYSTEM_ADMIN token in `RECRUITMENT_BACKFILL_TOKEN`, review the output of
+   `python3 recruitment-service/scripts/backfill_departments.py --gateway <url>`, then
+   repeat with `--apply`. Re-running it is safe.
+
+New dependencies, all parent-managed: Spring validation and AspectJ starters (the latter
+for `@IdempotentConsumer`) and the Testcontainers RabbitMQ test module. Migration V2 is
+additive. The frontend adds `/vacancies` and `/vacancy-management`, plus their navigation
+and `proxy.ts` entries.
 
 ## Item 38 contract: referrals and candidate privacy (future)
 
@@ -225,3 +244,26 @@ not the live identity service. Production networking, real login/JWKS, service
 credentials, database provisioning and recruitment-specific RabbitMQ delivery
 remain external prerequisites; no deployment or live-service end-to-end test was
 performed. Shared storage's opt-in test was not enabled by these commands.
+
+## Executed evidence — item 37 (25 December 2026)
+
+- `TESTCONTAINERS_RYUK_DISABLED=true mvn -B -pl ems-common,api-gateway,recruitment-service -am verify`:
+  **BUILD SUCCESS**, Spotless clean. Recruitment: 3 existing + 6 `VacancyIntegrationTest` +
+  1 `VacancyMessagingIntegrationTest`, zero failures; the browser fixture is opt-in. Ryuk was
+  disabled only because its helper image could not be pulled offline; the postgres:17 and
+  rabbitmq:4-management images were already local. An earlier run found that an HR manager
+  sending an invalid body to the SYSTEM_ADMIN-only backfill got 400 rather than 403; fixed
+  with a URL rule in `SecurityConfig`.
+- Covered by tests: drafts private, open then employee lists/gets it, expired and closed hidden,
+  `requireAcceptingReferrals` refuses draft/closed/expired, employee writes 403, invalid
+  openings/dates/department refused at publish, stale version 409, event order
+  opened/updated/closed with no draft events, department projection ordering and backfill,
+  and RabbitMQ consume/publish with no description in the event.
+- Browser (real recruitment-service and PostgreSQL via a throwaway stub gateway, Next dev
+  server): HR created a draft containing HTML, saved it, opened it; an employee saw nothing
+  while it was a draft (list empty, get 404, writes 403), then found it once open; the
+  HTML rendered as text with no image element; the employee was refused `/vacancy-management`
+  server-side. Close and edit controls were covered by API tests, not clicked in the browser.
+- Frontend: `tsc --noEmit` clean, `npm run build` succeeds, ESLint 0 errors (6 warnings).
+- Not exercised: referral refusal end to end (item 38), the real identity/gateway login,
+  a live org-service department event or backfill, and deployment.
