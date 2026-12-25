@@ -27,6 +27,7 @@
         <module>timesheet-service</module>
         <module>claim-service</module>
         <module>recruitment-service</module>
+        <module>engagement-service</module>
     </modules>
 
     <properties>

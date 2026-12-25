@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: engagement-service
+  profiles:
+    active: development
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/engagement_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+server:
+  port: 8089
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+ems:
+  engagement:
+    # Display zone for instants and the zone of date-only values. Stored times are always UTC.
+    timezone: ${ENGAGEMENT_TIMEZONE:Asia/Colombo}
