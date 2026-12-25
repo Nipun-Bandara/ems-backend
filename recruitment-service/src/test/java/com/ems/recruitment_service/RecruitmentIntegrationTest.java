@@ -19,7 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"ems.messaging.enabled=false", "spring.config.import="})
+        properties = {"ems.messaging.enabled=false", "spring.config.import=", "ems.storage.enabled=false"})
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Testcontainers
@@ -46,7 +46,7 @@ class RecruitmentIntegrationTest {
     @Test
     void emptyDatabaseMigratesAndCommonOutboxIsInstalled() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success=true", Integer.class))
-                .isEqualTo(2);
+                .isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM processed_event", Integer.class))

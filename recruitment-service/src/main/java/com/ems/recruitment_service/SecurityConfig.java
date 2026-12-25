@@ -47,14 +47,18 @@ public class SecurityConfig {
                                 "You do not have permission to access this resource")))
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
-                        .requestMatchers("/api/recruitment/admin/departments")
+                        .requestMatchers("/api/recruitment/admin/departments", "/api/recruitment/admin/referrers")
                         .hasRole("SYSTEM_ADMIN")
                         .requestMatchers("/api/recruitment/admin/**")
                         .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
                         // Refused before the body is read, so employees get 403 rather than 400.
-                        .requestMatchers(HttpMethod.POST, "/api/recruitment/vacancies/**")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/recruitment/vacancies",
+                                "/api/recruitment/vacancies/*/open",
+                                "/api/recruitment/vacancies/*/close")
                         .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/recruitment/vacancies/**")
+                        .requestMatchers(HttpMethod.PUT, "/api/recruitment/vacancies/*")
                         .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
                         .anyRequest()
                         .authenticated())

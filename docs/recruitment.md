@@ -4,8 +4,7 @@
 
 Item 36 adds recruitment-service on port **8088**, with its own **recruitment_db**
 and gateway prefix `/api/recruitment/**`. Branch `feat/recruitment-service` starts
-at local development `9126de8`. Recruitment remains in scope by default; items 37
-(vacancies) and 38 (referrals) are specified below and are not implemented yet.
+at local development `9126de8`. Items 37 (vacancies) and 38 (referrals) are implemented below.
 No public applicant portal, interview scheduling, candidate ranking, frontend or
 dashboard changes are included.
 
@@ -80,10 +79,8 @@ Stale versions and disallowed transitions return 409. Each change writes
 drafts emit nothing, and payloads omit the description. Text is stored as plain text
 and rendered escaped; control characters are rejected.
 
-**For item 38:** call `VacancyService.requireAcceptingReferrals(id)` inside the
-submission transaction (it row-locks against a concurrent close), and reference
-`vacancy(id)` with `ON DELETE RESTRICT`. No referral endpoint exists yet, so refusal of a
-real referral cannot be exercised end to end until then.
+Referral submission (item 38) calls `VacancyService.requireAcceptingReferrals(id)` inside
+its transaction, which row-locks the vacancy against a concurrent close.
 
 ### Department projection and rollout
 
@@ -103,90 +100,100 @@ for `@IdempotentConsumer`) and the Testcontainers RabbitMQ test module. Migratio
 additive. The frontend adds `/vacancies` and `/vacancy-management`, plus their navigation
 and `proxy.ts` entries.
 
-## Item 38 contract: referrals and candidate privacy (future)
+## Item 38: referrals (implemented)
 
-A referral belongs permanently to the authenticated submitting user. The request
-cannot choose `referrerUserId`, transfer ownership, or select an object key.
-HR/admin may review a submitted referral; they may not impersonate a referrer.
-Candidate PII is limited to `candidateName` (1–200), `candidateEmail` (valid,
-max 254), optional `candidatePhone` (max 40), and `referrerNote` (max 2000).
-Submission requires `consentConfirmed=true` and a finalized CV. No global
-candidate directory, duplicate-candidate search or ranking endpoint is allowed.
+Branch `feat/referrals`. Where the item 36 contract above differs, this replaces it,
+following the item 38 request: there are no DRAFT/WITHDRAWN states, no phone or
+referrer note, and HR's outcome is `ACCEPTED` (a recruitment outcome only; it never
+creates an employee account). The contract is in `recruitment-service/openapi.json`.
 
-| API | Access and contract |
-| --- | --- |
-| POST `/referrals` | Active local employee; `{vacancyId,candidateName,candidateEmail,candidatePhone?,referrerNote?,consentConfirmed}`; 201 owned DRAFT |
-| PUT `/referrals/{id}` | Active owner, DRAFT only; `{version,...candidate fields,consentConfirmed}`; 200 owner detail |
-| GET `/referrals/me` | Active owner; only own referrals; paginated owner summaries |
-| GET `/referrals/{id}` | Active owner only; 200 owner detail, otherwise 404 |
-| POST `/referrals/{id}/submit` | Active owner; `{version}`; OPEN vacancy and finalized CV required; 200 owner detail |
-| POST `/referrals/{id}/withdraw` | Active owner; `{version}`; 200 owner detail |
-| GET `/admin/referrals` | HR/admin; submitted and later states only; filter vacancy/status; paginated restricted HR summaries |
-| GET `/admin/referrals/{id}` | HR/admin; submitted and later only; 200 HR detail; DRAFT is 404 |
-| POST `/admin/referrals/{id}/transitions` | HR/admin; `{version,status,reason?}`; 200 HR detail |
+| API (under `/api/recruitment`) | Access | Behaviour |
+| --- | --- | --- |
+| GET `/referrals/permissions` | Any authenticated user | `{canRefer}`: an active local referrer |
+| POST `/vacancies/{vacancyId}/referral-cvs` | Active referrer; vacancy accepting referrals | `{filename,contentType,size}` → upload intent (PDF, 1 B–10 MiB, 5-minute create-only URL) |
+| PUT `/referral-cvs/{id}/finalize` | Intent owner | HEAD-verifies size and type. 400 if missing or mismatched, 410 if expired, 503 on storage failure |
+| DELETE `/referral-cvs/{id}` | Intent owner | Unattached CVs only (409 otherwise); tombstoned, the object is removed by cleanup |
+| POST `/referrals` | Active referrer | `{vacancyId,candidateName,candidateEmail,consentConfirmed:true,cvId}` → 201 owner detail |
+| GET `/referrals/me`, `/referrals/{id}`, `/referrals/{id}/cv` | Active referrer, own only | Other users get 404, deactivated referrers 403 |
+| GET `/admin/referrals` | HR_MANAGER, SYSTEM_ADMIN | Filters `vacancyId`, `status`, `page`, `limit` |
+| GET `/admin/referrals/{id}`, `/admin/referrals/{id}/cv` | HR_MANAGER, SYSTEM_ADMIN | HR detail and a five-minute CV link |
+| POST `/admin/referrals/{id}/status` | HR_MANAGER, SYSTEM_ADMIN | `{version,status,note?}` |
+| PUT `/admin/referrers` | SYSTEM_ADMIN | Referrer snapshot `{asOf,referrers:[{userId,active}]}` |
 
-Lifecycle: `DRAFT → SUBMITTED` by owner; `DRAFT → WITHDRAWN` by owner;
-`SUBMITTED → WITHDRAWN` or `UNDER_REVIEW → WITHDRAWN` by owner;
-`SUBMITTED → UNDER_REVIEW` by HR/admin;
-`SUBMITTED → REJECTED` or `UNDER_REVIEW → REJECTED` by HR/admin;
-`UNDER_REVIEW → HIRED` by HR/admin. Rejection requires a reason. HIRED, REJECTED,
-WITHDRAWN are terminal; no resubmission or hard-delete API. Candidate fields and CV
-are immutable after submission. HR decisions on their own referral are forbidden
-(403); another HR/admin must review. Audit history and minimal PII-free outbox
-status events are committed in the same transaction. Apply the same version/error
-rules as vacancies. Serialize submission with vacancy closure/cancellation, and
-serialize withdrawal with HR decisions so only one competing mutation succeeds.
+The upload route lives under the vacancy because URL-level security reserves the
+other POSTs under `/vacancies` for HR. Only the create, open and close routes are
+restricted now, by explicit path.
 
-| Data | Active submitting referrer | Other employee/manager | HR/admin |
-| --- | --- | --- | --- |
-| Own candidate fields, CV, own note | Yes, including terminal state | No | Only after submission |
-| Status and safe timeline | Own referral only | No | After submission |
-| Internal HR notes/decision reasoning | No | No | After submission |
-| Someone else's draft | No | No | No |
+**Lifecycle.** `SUBMITTED → IN_REVIEW → ACCEPTED`. HR can also reject from
+SUBMITTED or IN_REVIEW, and rejecting requires a note. ACCEPTED and REJECTED are
+terminal. A stale `version` or a disallowed move returns 409. A reviewer cannot
+decide a referral they submitted (403), so another HR manager or admin has to.
+Each change appends `referral_history (version, status, actor, note)` in the same
+transaction. Submission calls `requireAcceptingReferrals` (row lock, OPEN and not
+past the closing date), so it serializes with a concurrent close. Closed or
+expired vacancies refuse both the upload and the submission with 409.
 
-Owner status history exposes only state/time and a safe reason code; internal
-HR comments and reviewer identity never appear in owner DTOs. Use separate owner
-and HR response DTOs. Collection filtering must happen in SQL before pagination;
-never fetch broadly and filter after serialization. All identifiers and download
-routes repeat ownership/state checks; guessing an ID returns 404 for nonowners.
-SYSTEM_ADMIN follows the HR privacy boundary, including no access to others'
-drafts. No PII in logs, events, actuator output, dashboard aggregates, metrics or
-public vacancy DTOs. Permission tests must cover lists, details, mutations and CVs.
+**Duplicates.** The partial unique index `referral_active_candidate (vacancy_id,
+candidate_email_normalized) WHERE status <> 'REJECTED'` allows only one active
+referral per vacancy and normalized email (trimmed, lower-cased). The loser of a
+concurrent race gets 409. After a rejection the candidate may be referred again.
 
-CV routes (future): POST `/referrals/{id}/cv/upload-intents` with
-`{filename,contentType,size}`; PUT `/referrals/{id}/cv/{intentId}/finalize`;
-GET `/referrals/{id}/cv/{intentId}/download`; DELETE
-`/referrals/{id}/cv/{intentId}`. Upload/finalize/delete are active-owner DRAFT-only;
-download is active-owner or HR/admin after submission, excluding others' drafts.
-Use common StorageService, private `ems-attachments`, server keys under
-`recruitment/{owner}/{referral}/{intent}`, PDF only, 1–10 MiB, five-minute URLs,
-exact content length and `If-None-Match: *`. HEAD must verify size/type and expiry
-before finalization; submit requires finalized metadata. Responses follow item
-35's intent/attachment/download shapes, never expose raw keys, and never accept
-an arbitrary key. Tombstone deletions and retry orphan cleanup after outstanding
-PUT URLs expire. Storage failure is 503; expired intent is 410. Content type/HEAD
-validation is not malware scanning; any scanning requirement must be resolved
-before enabling CV uploads in production.
+**What each party sees.** The referrer sees the candidate's name, email, CV and
+status history (status and time only). HR sees the same plus `referrerUserId`, the
+CV size, who made each change and the internal notes. Other employees and managers
+see nothing: 404 on referral routes and 403 on admin routes. The CV object key is
+never returned. Each download re-checks ownership or HR role and returns a
+five-minute presigned URL for the private `ems-attachments` bucket, under
+`recruitment/{referrer}/{vacancy}/{id}`.
 
-Before enabling referrals, implement a recruitment-owned employee eligibility
-projection keyed by identity `userId`, containing only `active` and ordered source
-timestamps. Consume the existing authoritative identity/employee events with
-common IdempotentConsumer and a dedicated durable queue; confirm actual payloads
-then, handle deletion/revocation and prevent older bootstrap/events overwriting
-newer state. Unknown/inactive referrers fail closed, including reads/downloads.
-HR administration relies on trusted token roles, not a client-supplied role or
-team projection. Ownership relies on the immutable stored referrer userId.
-If history is not replayable, add SYSTEM_ADMIN-only reconciliation plus a local
-bootstrap tool using authorized service APIs (never shared-database reads).
-Define snapshot ordering and test revocation, duplicates and late events before
-acceptance. No bootstrap or projection is needed for item 36.
+**Data kept.** The candidate's name, email and normalized email, the consent time,
+and the CV (filename, size, key). There is no phone number, free-text referrer note,
+search or ranking. CV checks verify size and content type only; this is **not
+malware scanning**, which must be settled before production use.
 
-Pagination for future lists: `page=0`, `limit=20` (1–100), stable createdAt/id
-ordering; response `{items,hasNext,hasPrevious}`. Owner DTO includes referral id,
-vacancyId, permitted candidate fields, status, version, timestamps and safe history.
-HR DTO adds referrerUserId and internal history only on authorized HR routes.
-Retention/anonymization periods require an owner-approved policy before production;
-no destructive retention job is introduced by this foundation.
+**Retention.** `REFERRAL_RETENTION_ENABLED` (default `false`) and
+`REFERRAL_RETENTION_DAYS` (default 365, minimum 1). When enabled, referrals that were
+decided (ACCEPTED or REJECTED) more than that many days ago are anonymized: the CV
+is tombstoned and later deleted from storage, candidate fields are cleared, the
+normalized email becomes `anonymized:<id>`, and history notes are removed. Status
+and timing history stay. Open referrals (SUBMITTED, IN_REVIEW) are never aged out.
+Choose the period with the data owner before enabling it. Separately, cleanup
+(`ems.recruitment.cv-cleanup-ms`, default 60 s) deletes objects and rows for
+abandoned, deleted or unattached intents once their upload URL has expired.
+
+**Events.** `referral.submitted` and `referral.status-changed` go through the outbox
+with `referralId, vacancyId, vacancyTitle, referrerUserId, [previousStatus], status,
+version`. They carry no candidate name, email, CV key or HR note. notification-service
+(`V9__recruitment_notification.sql`) binds `notification.recruitment.q` to those
+events plus `user.verified`, and emails only the referrer, once per referral and
+outcome, using the templates `referral.submitted|in_review|accepted|rejected`.
+Delivery retries with backoff and a stable Message-ID. Its contact snapshot is
+seeded from the existing claim contact table, and the templates contain no
+candidate data.
+
+### Referrer eligibility and rollout
+
+`referrer_projection(user_id, active, source_at)` is updated by `user.verified`, which
+marks the user active. Older observations never overwrite newer ones. Unknown or
+inactive users fail closed (403), including on their own reads and downloads. No
+identity event reports bans or deactivation, so SYSTEM_ADMIN reconcile is the only
+way to revoke someone.
+
+1. Deploy notification-service and recruitment-service so their queues are bound.
+   Storage must be enabled (`STORAGE_*` variables; the bucket is created at startup).
+2. With a SYSTEM_ADMIN token in `RECRUITMENT_BACKFILL_TOKEN`, review the output of
+   `python3 recruitment-service/scripts/backfill_referrers.py --gateway <url>`, then
+   run it again with `--apply`. Active means the employee profile is ACTIVE and the
+   user is not banned. Re-run it after banning or deactivating anyone.
+
+**Dependencies and compatibility.** No new libraries. Storage uses the existing
+ems-common S3 client. Migrations V3 (recruitment) and V9 (notification) only add
+tables. The new storage configuration defaults to `STORAGE_ENABLED=true`, so
+deployments need the `STORAGE_*` variables. Existing vacancy routes are unchanged.
+The frontend adds a referral form on `/vacancies` (shown only when `canRefer` is
+true and the vacancy is accepting referrals), `/referrals` and `/referral-review`.
+Both pages check permissions on the server before rendering, and they have
+navigation and `proxy.ts` entries.
 
 ## Local setup and verification
 
@@ -267,3 +274,39 @@ performed. Shared storage's opt-in test was not enabled by these commands.
 - Frontend: `tsc --noEmit` clean, `npm run build` succeeds, ESLint 0 errors (6 warnings).
 - Not exercised: referral refusal end to end (item 38), the real identity/gateway login,
   a live org-service department event or backfill, and deployment.
+
+## Executed evidence — item 38 (25 December 2026)
+
+- `TESTCONTAINERS_RYUK_DISABLED=true mvn -B -pl ems-common,api-gateway,recruitment-service,notification-service -am verify`
+  passed: ems-common 15 (1 skipped), api-gateway 1, notification-service 21,
+  recruitment-service 18 (1 skipped: the opt-in browser fixture). Ryuk was disabled only
+  because the local Docker host can't pull its image.
+- `ReferralIntegrationTest` uses real PostgreSQL 17 and MinIO, with presigned PUTs from
+  a real HTTP client. It covers: submit and HR review with history; a different
+  employee getting 404 on detail and CV and 403 on HR routes; self-review refused;
+  stale, invalid and note-less decisions; two concurrent submissions with different
+  email casing (one 201, one 409) and re-referral after rejection; closed and expired
+  vacancies; CV and input validation; deactivated referrers; owner DTOs without notes
+  or actors; event payloads without PII; retention anonymization and orphan cleanup.
+- `RecruitmentNotificationIntegrationTest` covers: one delivery per referral and
+  outcome, a mismatched event rejected, waiting for the contact snapshot, retry after
+  an SMTP failure, and template wording.
+- Browser check (Next dev server, stub gateway, `ReferralBrowserFixtureTest` on
+  disposable PostgreSQL and MinIO):
+  - Employee 8 submitted a referral with a PDF uploaded directly to MinIO; the form
+    refused submission without consent.
+  - My referrals showed the history, and the CV link returned the exact bytes.
+  - The same email with different case was refused with 409.
+  - Employee 9 got 404 on the detail and CV, 403 on admin routes, an empty list, and
+    the server-rendered "restricted" message on `/referral-review`.
+  - HR 7 moved the referral to in review (Reject was disabled with no note), accepted
+    it with an internal note, and after a reload saw the full history and downloaded
+    the CV.
+  - The referrer's view showed neither the note nor the reviewer.
+  - After HR closed the vacancy, new CV intents were refused with 409.
+- Frontend: `npx tsc --noEmit`, `npm run lint` (0 errors; the 6 warnings are all in
+  files outside this change) and `npm run build` passed.
+- Not exercised: the real gateway with RS256 tokens on these routes (the existing
+  gateway route test covers the `/api/recruitment/**` prefix), live RabbitMQ delivery
+  of referral events into notification-service, real SMTP, and the backfill script
+  against a live gateway.
