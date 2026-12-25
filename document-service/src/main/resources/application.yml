@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: document-service
+  profiles:
+    active: development
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/document_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+server:
+  port: 8090
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+ems:
+  # Documents live only in the private ems-documents bucket; this service never writes files
+  # to local disk and returns signed URLs only after authorization.
+  storage:
+    enabled: ${STORAGE_ENABLED:true}
+    endpoint: ${STORAGE_ENDPOINT:}
+    public-endpoint: ${STORAGE_PUBLIC_ENDPOINT:}
+    region: ${STORAGE_REGION:us-east-1}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    path-style-access: ${STORAGE_PATH_STYLE_ACCESS:false}
+    allowed-origins: ${STORAGE_ALLOWED_ORIGINS:}
+  documents:
+    # How long signed download URLs live.
+    download-url-ttl: ${DOCUMENTS_DOWNLOAD_URL_TTL:5m}
+    # Retention: an archived document is kept this long, then becomes eligible for deletion.
+    retention-after-archive: ${DOCUMENTS_RETENTION_AFTER_ARCHIVE:P2555D}
+    # Deletion job. Off by default: nothing is ever deleted unless an operator turns this on.
+    purge:
+      enabled: ${DOCUMENTS_PURGE_ENABLED:false}
+      interval: ${DOCUMENTS_PURGE_INTERVAL:1h}
+      batch-size: ${DOCUMENTS_PURGE_BATCH_SIZE:50}
