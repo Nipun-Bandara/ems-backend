@@ -302,14 +302,23 @@ class LeaveIntegrationTest {
                                 "SELECT count(*) FROM outbox_event WHERE aggregate_id=? AND sent_at IS NOT NULL",
                                 Integer.class,
                                 id.toString()))
-                        .isEqualTo(2));
+                        // allocated + adjusted, each followed by a leave.balance.changed snapshot
+                        .isEqualTo(4));
         var delivered = new ArrayList<String>();
         org.springframework.amqp.core.Message message;
         while ((message = rabbit.receive("leave.balance-test", 1000)) != null) {
             String content = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
             if (content.contains(id.toString())) delivered.add(content);
         }
+        var snapshots = delivered.stream()
+                .filter(v -> v.contains("leave.balance.changed"))
+                .toList();
+        delivered.removeAll(snapshots);
         assertThat(delivered).hasSize(2);
+        // Dashboard snapshots (docs/dashboard.md): full balance plus a ledger-derived version.
+        assertThat(snapshots).hasSize(2);
+        assertThat(snapshots).anyMatch(v -> v.contains("\"version\":0") && v.contains("\"available\":\"10.00\""));
+        assertThat(snapshots).anyMatch(v -> v.contains("\"version\":1") && v.contains("\"available\":\"12.00\""));
         assertThat(delivered).anyMatch(v -> v.contains("leave.entitlement.allocated"));
         assertThat(delivered)
                 .anyMatch(v -> v.contains("leave.balance.adjusted") && v.contains("Contract grants two extra days"));
@@ -319,7 +328,7 @@ class LeaveIntegrationTest {
         assertThat(entry.reason()).isEqualTo("Contract grants two extra days");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM outbox_event WHERE aggregate_id=?", Integer.class, id.toString()))
-                .isEqualTo(2);
+                .isEqualTo(4);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
                         .header("X-User-Id", "1")
                         .header("X-User-Roles", "HR_MANAGER")
@@ -733,6 +742,22 @@ class LeaveIntegrationTest {
                         Integer.class,
                         r.id().toString()))
                 .isEqualTo(1);
+        // Additive dashboard field: the finalized request snapshot with its new version.
+        var approvedEvent = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE aggregate_id=? AND type='leave.approved'",
+                String.class,
+                r.id().toString()));
+        assertThat(approvedEvent.path("requestId").asText()).isEqualTo(r.id().toString());
+        assertThat(approvedEvent.path("request").path("status").asText()).isEqualTo("APPROVED");
+        assertThat(approvedEvent.path("request").path("version").asLong())
+                .isEqualTo(requests.load(r.id(), false).version());
+        // The balance debit was published as a versioned snapshot too.
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM outbox_event WHERE aggregate_id=? AND type='leave.balance.changed'"
+                                + " AND payload->'balance'->>'taken'='1.00'",
+                        Integer.class,
+                        e.toString()))
+                .isEqualTo(1);
         assertThat(workflows.calendar(8001, false, null, null).absences()).hasSize(1);
         assertThatThrownBy(() -> workflows.calendar(8999, false, 8001L, null))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
@@ -890,5 +915,89 @@ class LeaveIntegrationTest {
         assertThat(balances.entries(e)).hasSize(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM leave_absence WHERE request_id=?", Integer.class, r.id()))
                 .isZero();
+    }
+
+    @Autowired
+    com.ems.leave_service.dashboard.DashboardFeed dashboardFeed;
+
+    private com.ems.common.event.EventEnvelope<tools.jackson.databind.JsonNode> dashboardEvent(
+            String type, Object payload) {
+        return new com.ems.common.event.EventEnvelope<>(
+                UUID.randomUUID(), type, java.time.Instant.now(), null, json.valueToTree(payload));
+    }
+
+    private List<tools.jackson.databind.JsonNode> outboxPayloads(String type, UUID rebuild) {
+        return jdbc
+                .queryForList(
+                        "SELECT payload::text FROM outbox_event WHERE type=? AND aggregate_id=? ORDER BY created_at, id",
+                        String.class,
+                        type,
+                        rebuild.toString())
+                .stream()
+                .map(json::readTree)
+                .toList();
+    }
+
+    @Test
+    void dashboardReplayPagesBalancesThenRequestsAndResumesFromACursor() {
+        UUID first = entitlement(9301, "5.00");
+        UUID second = entitlement(9302, "7.00");
+        UUID rebuild = UUID.randomUUID();
+        // Requests for other sources are ignored.
+        dashboardFeed.handle(dashboardEvent(
+                "dashboard.rebuild.requested",
+                Map.of("rebuildId", rebuild, "sources", List.of("claim"), "resume", Map.of())));
+        assertThat(outboxPayloads("dashboard.snapshot", rebuild)).isEmpty();
+
+        dashboardFeed.handle(dashboardEvent(
+                "dashboard.rebuild.requested",
+                Map.of("rebuildId", rebuild, "sources", List.of("leave"), "resume", Map.of())));
+        // The continuation goes through the outbox and the broker back to leave.q, where the
+        // router replays the next page: the real resumable chain.
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(outboxPayloads("dashboard.snapshot", rebuild))
+                        .hasSize(2));
+        var pages = outboxPayloads("dashboard.snapshot", rebuild);
+        var balancesPage = pages.getFirst();
+        assertThat(balancesPage.path("source").asText()).isEqualTo("leave");
+        assertThat(balancesPage.path("done").asBoolean()).isFalse();
+        assertThat(balancesPage.path("cursor").asText()).isEqualTo("R:");
+        var ids = new java.util.HashSet<String>();
+        for (var item : balancesPage.path("items")) {
+            assertThat(item.path("kind").asText()).isEqualTo("leave.balance");
+            assertThat(item.path("data").path("version").isIntegralNumber()).isTrue();
+            ids.add(item.path("data").path("balance").path("id").asText());
+        }
+        assertThat(ids).contains(first.toString(), second.toString());
+        assertThat(balancesPage.path("sent").asLong())
+                .isEqualTo(balancesPage.path("items").size());
+        long total = jdbc.queryForObject(
+                "SELECT (SELECT count(*) FROM leave_entitlement) + (SELECT count(*) FROM leave_request)", Long.class);
+        var requestsPage = pages.get(1);
+        assertThat(requestsPage.path("done").asBoolean()).isTrue();
+        assertThat(requestsPage.path("cursor").isNull()).isTrue();
+        assertThat(requestsPage.path("sent").asLong()).isEqualTo(total);
+        assertThat(requestsPage.path("total").asLong()).isEqualTo(total);
+        for (var item : requestsPage.path("items"))
+            assertThat(item.path("kind").asText()).isEqualTo("leave.request");
+        assertThat(outboxPayloads("dashboard.replay.leave", rebuild)).hasSize(1);
+
+        // A resume names the cursor to continue from.
+        UUID resumed = UUID.randomUUID();
+        dashboardFeed.handle(dashboardEvent(
+                "dashboard.rebuild.requested",
+                Map.of(
+                        "rebuildId",
+                        resumed,
+                        "sources",
+                        List.of("leave"),
+                        "resume",
+                        Map.of("leave", Map.of("cursor", "R:", "sent", 40)))));
+        var resumedPage = outboxPayloads("dashboard.snapshot", resumed).getFirst();
+        assertThat(resumedPage.path("items").size())
+                .isEqualTo(requestsPage.path("items").size());
+        assertThat(resumedPage.path("sent").asLong())
+                .isEqualTo(40 + resumedPage.path("items").size());
+        assertThat(resumedPage.path("done").asBoolean()).isTrue();
     }
 }

@@ -73,6 +73,9 @@ class TimesheetIntegrationTest {
     @Autowired
     ReviewScope reviewScope;
 
+    @Autowired
+    com.ems.timesheet_service.dashboard.DashboardFeed dashboardFeed;
+
     private void scope(long user, Long department, Long manager) {
         reviewScope.reconcile(user, new Models.EmployeeScope(true, department, manager, AT.plusSeconds(10)));
     }
@@ -229,6 +232,36 @@ class TimesheetIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/timesheets/reviewer/" + id).header("X-User-Id", 425))
                 .andExpect(status().isOk());
+        // The reviewer list published to the dashboard is the inbox predicate itself:
+        // manager 422, department head 423 and HR 425, but not 424 from another department.
+        assertThat(reviewScope.reviewers(421)).contains(422L, 423L, 425L).doesNotContain(424L, 421L);
+        var submittedEvent = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE aggregate_id=? AND type='timesheet.submitted'",
+                String.class,
+                id));
+        assertThat(submittedEvent.path("reviewerIds").isArray()).isTrue();
+        assertThat(submittedEvent.path("status").asText()).isEqualTo("SUBMITTED");
+        UUID rebuild = UUID.randomUUID();
+        dashboardFeed.handle(new com.ems.common.event.EventEnvelope<>(
+                UUID.randomUUID(),
+                "dashboard.rebuild.requested",
+                java.time.Instant.now(),
+                null,
+                json.valueToTree(Map.of("rebuildId", rebuild, "sources", List.of("timesheet"), "resume", Map.of()))));
+        var page = json.readTree(jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE type='dashboard.snapshot' AND aggregate_id=?",
+                String.class,
+                rebuild.toString()));
+        assertThat(page.path("done").asBoolean()).isTrue();
+        tools.jackson.databind.JsonNode replayed = null;
+        for (var item : page.path("items"))
+            if (item.path("data").path("id").asText().equals(id)) replayed = item.path("data");
+        assertThat(replayed).isNotNull();
+        assertThat(replayed.path("reviewerIds").toString())
+                .contains("423", "425")
+                .doesNotContain("424");
+        assertThat(page.path("total").asLong())
+                .isEqualTo(jdbc.queryForObject("SELECT count(*) FROM timesheet WHERE status<>'DRAFT'", Long.class));
         handler.apply(event(
                 "employee.profile.updated",
                 "2026-10-01T00:00:20Z",

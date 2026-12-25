@@ -13,15 +13,18 @@ public class LeaveEventRouter {
     private final boolean commandsEnabled;
     private final EmployeeProjectionHandler handler;
     private final com.ems.leave_service.request.LeaveWorkflowService workflows;
+    private final com.ems.leave_service.dashboard.DashboardFeed dashboard;
 
     public LeaveEventRouter(
             EmployeeProjectionHandler handler,
             com.ems.leave_service.request.LeaveWorkflowService workflows,
+            com.ems.leave_service.dashboard.DashboardFeed dashboard,
             @org.springframework.beans.factory.annotation.Value("${ems.leave.workflow.commands-enabled:true}")
                     boolean commandsEnabled) {
         this.commandsEnabled = commandsEnabled;
         this.handler = handler;
         this.workflows = workflows;
+        this.dashboard = dashboard;
     }
 
     @RabbitListener(queues = MessagingConfig.WORK_QUEUE)
@@ -36,6 +39,8 @@ public class LeaveEventRouter {
                                     event.payload().path("stepId").asText()));
             }
             case "user.verified", "user.assignment.updated", "employee.profile.updated" -> handler.apply(event);
+            case com.ems.leave_service.dashboard.DashboardFeed.REQUESTED,
+                    com.ems.leave_service.dashboard.DashboardFeed.CONTINUE -> dashboard.handle(event);
             default -> {
                 /* Shared retry delivery still dispatches by envelope type. */
             }

@@ -13,9 +13,11 @@ import tools.jackson.databind.JsonNode;
 @ConditionalOnProperty(name = "ems.messaging.enabled", havingValue = "true", matchIfMissing = true)
 public class MessagingConfig {
     private final ProjectionHandler handler;
+    private final com.ems.timesheet_service.dashboard.DashboardFeed dashboard;
 
-    public MessagingConfig(ProjectionHandler handler) {
+    public MessagingConfig(ProjectionHandler handler, com.ems.timesheet_service.dashboard.DashboardFeed dashboard) {
         this.handler = handler;
+        this.dashboard = dashboard;
     }
 
     @Bean
@@ -30,11 +32,14 @@ public class MessagingConfig {
                         "project.updated",
                         "project.deleted",
                         "team.member.added",
-                        "team.member.removed"));
+                        "team.member.removed",
+                        com.ems.timesheet_service.dashboard.DashboardFeed.REQUESTED,
+                        com.ems.timesheet_service.dashboard.DashboardFeed.CONTINUE));
     }
 
     @RabbitListener(queues = "timesheet.q")
     public void event(EventEnvelope<JsonNode> event) {
-        handler.apply(event);
+        if (event.type().startsWith("dashboard.")) dashboard.handle(event);
+        else handler.apply(event);
     }
 }

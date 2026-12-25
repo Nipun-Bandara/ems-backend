@@ -20,18 +20,21 @@ public class TimesheetService {
     private final OrganizationCalendar calendar;
     private final OutboxPublisher outbox;
     private final ReviewScope scope;
+    private final tools.jackson.databind.json.JsonMapper json;
 
     public TimesheetService(
             JdbcTemplate jdbc,
             ProjectionStore projections,
             OrganizationCalendar calendar,
             OutboxPublisher outbox,
-            ReviewScope scope) {
+            ReviewScope scope,
+            tools.jackson.databind.json.JsonMapper json) {
         this.jdbc = jdbc;
         this.projections = projections;
         this.calendar = calendar;
         this.outbox = outbox;
         this.scope = scope;
+        this.json = json;
     }
 
     private void actorLock(long actor) {
@@ -130,7 +133,11 @@ public class TimesheetService {
                 id);
         Sheet result = get(id, actor);
         audit(id, actor, "SUBMITTED", result.version());
-        outbox.publish("timesheet", id.toString(), "timesheet.submitted", result);
+        // Additive reviewerIds: who may review it now, for the dashboard projection's review counts.
+        @SuppressWarnings("unchecked")
+        Map<String, Object> payload = json.convertValue(result, LinkedHashMap.class);
+        payload.put("reviewerIds", scope.reviewers(result.employeeId()));
+        outbox.publish("timesheet", id.toString(), "timesheet.submitted", payload);
         return result;
     }
 

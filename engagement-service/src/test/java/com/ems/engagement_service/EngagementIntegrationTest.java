@@ -49,7 +49,7 @@ class EngagementIntegrationTest {
     @Test
     void emptyDatabaseMigratesAndCommonOutboxIsInstalled() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success=true", Integer.class))
-                .isEqualTo(3);
+                .isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM processed_event", Integer.class))

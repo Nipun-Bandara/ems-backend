@@ -201,7 +201,10 @@ public class LeaveWorkflowService {
                                 "startDate",
                                 r.startDate(),
                                 "endDate",
-                                r.endDate()));
+                                r.endDate(),
+                                // Additive: the finalized request snapshot (status APPROVED, new version).
+                                "request",
+                                requests.load(r.id(), false)));
             }
             case "REMOVE_CALENDAR" -> {
                 jdbc.update("DELETE FROM leave_absence WHERE request_id=?", r.id());
@@ -220,7 +223,17 @@ public class LeaveWorkflowService {
                         "leave_request",
                         r.id().toString(),
                         "leave.balance.restored",
-                        Map.of("workflowId", id, "requestId", r.id(), "employeeId", r.employeeId(), "outcome", state));
+                        Map.of(
+                                "workflowId",
+                                id,
+                                "requestId",
+                                r.id(),
+                                "employeeId",
+                                r.employeeId(),
+                                "outcome",
+                                state,
+                                "request",
+                                requests.load(r.id(), false)));
             }
             default -> throw new IllegalStateException("Unknown persisted workflow state");
         }

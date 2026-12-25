@@ -4,6 +4,7 @@ import static com.ems.timesheet_service.Models.*;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,6 +31,20 @@ public class ReviewScope {
         (e.reporting_manager_user_id=p.user_id OR r.role='HR_MANAGER'
         OR (r.role='DEPARTMENT_HEAD' AND p.department_id=e.department_id)))
         """;
+
+    /**
+     * Everyone the inbox predicate currently admits for this employee's sheets, by the same SQL.
+     * Published with submitted sheets so the dashboard never re-derives review permissions.
+     */
+    public List<Long> reviewers(long employee) {
+        return jdbc.queryForList(
+                "SELECT cand.user_id FROM employee_projection cand WHERE "
+                        + ELIGIBLE.replace("p.user_id=?", "p.user_id=cand.user_id")
+                                .replace("t.employee_id", "?::bigint")
+                        + " ORDER BY cand.user_id",
+                Long.class,
+                employee);
+    }
 
     public boolean eligible(long employee, long actor) {
         return Boolean.TRUE.equals(jdbc.queryForObject(

@@ -1093,6 +1093,224 @@
           }
         }
       }
+    },
+    "/api/engagement/dashboard/me": {
+      "get": {
+        "summary": "The caller's dashboard, built from local projections only. A card is null when its source has never been initialized; each source's freshness is in `sources`",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engagement/admin/dashboard/rebuilds": {
+      "get": {
+        "summary": "Recent rebuilds with per-source progress (SYSTEM_ADMIN)",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rebuild"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not SYSTEM_ADMIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Ask producers to replay their records (SYSTEM_ADMIN). One rebuild at a time",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RebuildRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rebuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not SYSTEM_ADMIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A rebuild is already running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engagement/admin/dashboard/rebuilds/{id}": {
+      "get": {
+        "summary": "Rebuild progress (SYSTEM_ADMIN)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rebuild"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not SYSTEM_ADMIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engagement/admin/dashboard/rebuilds/{id}/resume": {
+      "post": {
+        "summary": "Continue unfinished sources from their last recorded cursor (SYSTEM_ADMIN)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rebuild"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not SYSTEM_ADMIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2068,6 +2286,582 @@
           },
           "skipped": {
             "type": "integer"
+          }
+        }
+      },
+      "DashboardSource": {
+        "type": "string",
+        "enum": [
+          "leave",
+          "timesheet",
+          "claim",
+          "recruitment"
+        ]
+      },
+      "SourceStatus": {
+        "type": "string",
+        "enum": [
+          "FRESH",
+          "STALE",
+          "REBUILDING",
+          "UNINITIALIZED"
+        ],
+        "description": "FRESH: heard from within the window. STALE: initialized but silent past the window, values are last known. REBUILDING: a replay is running. UNINITIALIZED: no completed replay yet, so no values"
+      },
+      "RebuildProgress": {
+        "type": "object",
+        "required": [
+          "received",
+          "total"
+        ],
+        "properties": {
+          "received": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "Freshness": {
+        "type": "object",
+        "required": [
+          "source",
+          "status",
+          "lastHeardAt",
+          "updatedAt",
+          "initializedAt",
+          "rebuild"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/DashboardSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "lastHeardAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "initializedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "rebuild": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RebuildProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LeaveBalance": {
+        "type": "object",
+        "required": [
+          "typeId",
+          "typeName",
+          "year",
+          "entitlement",
+          "adjustments",
+          "taken",
+          "reserved",
+          "available"
+        ],
+        "properties": {
+          "typeId": {
+            "type": "string"
+          },
+          "typeName": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "entitlement": {
+            "type": "string",
+            "description": "Decimal as text, two places"
+          },
+          "adjustments": {
+            "type": "string",
+            "description": "Decimal as text, two places"
+          },
+          "taken": {
+            "type": "string",
+            "description": "Decimal as text, two places"
+          },
+          "reserved": {
+            "type": "string",
+            "description": "Decimal as text, two places"
+          },
+          "available": {
+            "type": "string",
+            "description": "Decimal as text, two places"
+          }
+        }
+      },
+      "LeavePeriod": {
+        "type": "object",
+        "required": [
+          "startDate",
+          "endDate"
+        ],
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "LeaveCard": {
+        "type": "object",
+        "required": [
+          "year",
+          "balances",
+          "pending",
+          "finalizing",
+          "upcomingApproved",
+          "nextApproved"
+        ],
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveBalance"
+            }
+          },
+          "pending": {
+            "type": "integer",
+            "description": "Awaiting the approver"
+          },
+          "finalizing": {
+            "type": "integer",
+            "description": "Approved by the approver; balance and calendar steps still running, not yet final"
+          },
+          "upcomingApproved": {
+            "type": "integer",
+            "description": "Finalized approvals that have not ended"
+          },
+          "nextApproved": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LeavePeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TimesheetCard": {
+        "type": "object",
+        "required": [
+          "submitted",
+          "returned"
+        ],
+        "properties": {
+          "submitted": {
+            "type": "integer"
+          },
+          "returned": {
+            "type": "integer",
+            "description": "Rejected and not yet resubmitted"
+          }
+        }
+      },
+      "Amount": {
+        "type": "object",
+        "required": [
+          "currency",
+          "total"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string",
+            "description": "Decimal as text, two places"
+          }
+        }
+      },
+      "ClaimCard": {
+        "type": "object",
+        "required": [
+          "submitted",
+          "submittedTotals"
+        ],
+        "properties": {
+          "submitted": {
+            "type": "integer"
+          },
+          "submittedTotals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Amount"
+            }
+          }
+        }
+      },
+      "VacancyCard": {
+        "type": "object",
+        "required": [
+          "open"
+        ],
+        "properties": {
+          "open": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReviewCard": {
+        "type": "object",
+        "required": [
+          "leave",
+          "timesheets",
+          "claims"
+        ],
+        "properties": {
+          "leave": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timesheets": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "claims": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "description": "Items awaiting the caller's review per source; null when that source is uninitialized"
+      },
+      "UpcomingEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "startsAt",
+          "endsAt",
+          "location",
+          "going"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "location": {
+            "type": "string"
+          },
+          "going": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EventCard": {
+        "type": "object",
+        "required": [
+          "upcoming",
+          "going",
+          "next"
+        ],
+        "properties": {
+          "upcoming": {
+            "type": "integer"
+          },
+          "going": {
+            "type": "integer"
+          },
+          "next": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingEvent"
+            }
+          }
+        }
+      },
+      "GoalCard": {
+        "type": "object",
+        "required": [
+          "activeGoals",
+          "overdueGoals",
+          "openTodos",
+          "overdueTodos",
+          "dueToday"
+        ],
+        "properties": {
+          "activeGoals": {
+            "type": "integer"
+          },
+          "overdueGoals": {
+            "type": "integer"
+          },
+          "openTodos": {
+            "type": "integer"
+          },
+          "overdueTodos": {
+            "type": "integer"
+          },
+          "dueToday": {
+            "type": "integer"
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "generatedAt",
+          "timezone",
+          "today",
+          "sources",
+          "leave",
+          "timesheets",
+          "claims",
+          "reviews",
+          "vacancies",
+          "events",
+          "goals"
+        ],
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Freshness"
+            }
+          },
+          "leave": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LeaveCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timesheets": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TimesheetCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claims": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClaimCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviews": {
+            "$ref": "#/components/schemas/ReviewCard"
+          },
+          "vacancies": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VacancyCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "$ref": "#/components/schemas/EventCard"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/GoalCard"
+          }
+        }
+      },
+      "RebuildRequest": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DashboardSource"
+            },
+            "description": "Default: all sources"
+          }
+        }
+      },
+      "RebuildSource": {
+        "type": "object",
+        "required": [
+          "source",
+          "state",
+          "received",
+          "total",
+          "pages",
+          "removed",
+          "lastProgressAt",
+          "completedAt",
+          "stalled"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/DashboardSource"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "RUNNING",
+              "COMPLETED"
+            ]
+          },
+          "received": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Projected rows the producer no longer has"
+          },
+          "lastProgressAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "stalled": {
+            "type": "boolean",
+            "description": "No page within ems.dashboard.rebuild-stall-after; resume it"
+          }
+        }
+      },
+      "Rebuild": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason",
+          "requestedBy",
+          "requestedAt",
+          "completedAt",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "BOOTSTRAP"
+            ]
+          },
+          "requestedBy": {
+            "type": "integer",
+            "format": "int64",
+            "description": "0 for the startup bootstrap"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebuildSource"
+            }
           }
         }
       }

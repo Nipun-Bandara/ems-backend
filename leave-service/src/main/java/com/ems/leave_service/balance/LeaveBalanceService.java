@@ -101,6 +101,7 @@ public class LeaveBalanceService {
                         actor,
                         "reason",
                         input.reason().trim()));
+        changed(id);
         return balance(id);
     }
 
@@ -155,6 +156,27 @@ public class LeaveBalanceService {
         return rows.getFirst();
     }
 
+    /**
+     * Monotonic per-entitlement revision derived from the append-only ledger: every balance write
+     * adds an entry or a reservation, or moves a reservation out of ACTIVE exactly once.
+     */
+    public long balanceVersion(UUID id) {
+        return jdbc.queryForObject("""
+                SELECT (SELECT count(*) FROM leave_balance_entry WHERE entitlement_id=?)
+                     + (SELECT count(*) + count(*) FILTER (WHERE status<>'ACTIVE') FROM leave_reservation WHERE entitlement_id=?)
+                """, Long.class, id, id);
+    }
+
+    /** Snapshot used by the dashboard projection, live and in replays: the balance plus its revision. */
+    public Map<String, Object> snapshot(UUID id) {
+        return Map.of("balance", balance(id), "version", balanceVersion(id));
+    }
+
+    /** Published in the writing transaction, under the entitlement lock, after every balance change. */
+    private void changed(UUID id) {
+        outbox.publish("leave_entitlement", id.toString(), "leave.balance.changed", snapshot(id));
+    }
+
     private void lock(UUID id) {
         if (jdbc.queryForList("SELECT id FROM leave_entitlement WHERE id=? FOR UPDATE", UUID.class, id)
                 .isEmpty()) throw missing();
@@ -191,6 +213,7 @@ public class LeaveBalanceService {
                 actor,
                 input.reason().trim());
         outbox.publish("leave_entitlement", id.toString(), "leave.balance.adjusted", entry);
+        changed(id);
         return entry;
     }
 
@@ -255,6 +278,7 @@ public class LeaveBalanceService {
                 days,
                 actor,
                 reason.trim());
+        changed(entitlementId);
         return reservationId;
     }
 
@@ -279,6 +303,7 @@ public class LeaveBalanceService {
                     "reservation:" + reservationId,
                     actor,
                     reason.trim());
+        changed(entitlementId);
     }
 
     /** Append one immutable reversal, sharing the entitlement lock and internal key namespace. */
@@ -298,6 +323,7 @@ public class LeaveBalanceService {
                     == 0) insertEntry(entitlementId, "TAKEN", (BigDecimal) row.get("days"), key, actor, reason);
         }
         jdbc.update("UPDATE leave_reservation SET status='RELEASED' WHERE id=?", reservationId);
+        changed(entitlementId);
     }
 
     private static BigDecimal decimal(BigDecimal days) {

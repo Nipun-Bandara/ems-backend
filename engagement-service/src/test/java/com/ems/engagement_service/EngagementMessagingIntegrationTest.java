@@ -34,7 +34,11 @@ import tools.jackson.databind.json.JsonMapper;
             "spring.config.import=",
             "ems.outbox.poll-interval=200ms",
             "ems.outbox.backoff-initial=200ms",
-            "ems.outbox.backoff-max=1s"
+            "ems.outbox.backoff-max=1s",
+            // These tests read engagement.q directly; the dashboard listener and its startup
+            // bootstrap are exercised by DashboardMessagingIntegrationTest.
+            "ems.dashboard.listener-auto-startup=false",
+            "ems.dashboard.auto-bootstrap=false"
         })
 @ActiveProfiles("test")
 @Testcontainers
