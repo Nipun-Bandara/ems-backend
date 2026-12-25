@@ -37,13 +37,17 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
-        <!-- This service exposes no API of its own. The servlet container is here so
-             that actuator has somewhere to serve /actuator/health from on port 8091;
-             nothing else in the module maps a URL, and there is no gateway route to
-             reach it through. -->
+        <!-- Serves /actuator/health and, since item 43, the user's own in-app
+             notifications under /api/notifications/** (the only gateway-routed path). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- Identity comes from the gateway headers through ems-common's
+             GatewayAuthenticationFilter, as in every other API-serving service. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
         <!-- Supplies the Jackson 3 JsonMapper the message converter and the audit
              writer both take from the context. -->
@@ -96,6 +100,17 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Audit and in-app effects for one event, through the real broker. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-rabbitmq</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

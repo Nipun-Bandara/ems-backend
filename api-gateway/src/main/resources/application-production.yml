@@ -35,6 +35,13 @@ spring:
               predicates:
                 - Path=/api/engagement/**
 
+            # The caller's own in-app notifications only. Audit and actuator paths on
+            # notification-service stay unrouted (and are denied by the service itself).
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8091}
+              predicates:
+                - Path=/api/notifications/**
+
             - id: claim-service
               uri: ${CLAIM_SERVICE_URL:http://localhost:8087}
               predicates:
