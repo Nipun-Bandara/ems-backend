@@ -1,4 +1,4 @@
-# Engagement — item 39 foundation, item 40 events (contracts for item 41)
+# Engagement — item 39 foundation, item 40 events, item 41 goals and todos
 
 ## PR description and compatibility
 
@@ -53,7 +53,7 @@ the parent and nothing changes in ems-common. Validation and AspectJ (for
 | Shared events `/api/engagement/events/**` | Any authenticated user (there are no drafts) | **HR_MANAGER, SYSTEM_ADMIN only** (POST, PUT, PATCH, DELETE), except each user's own RSVP |
 | Own RSVP `POST`/`DELETE /api/engagement/events/{id}/rsvp` | The caller's own answer | Any authenticated user, for themselves only |
 | Administration `/api/engagement/admin/**` | HR_MANAGER, SYSTEM_ADMIN | HR_MANAGER, SYSTEM_ADMIN |
-| Goals `/api/engagement/me/goals/**`, todos `/api/engagement/me/todos/**` | Owner only | Owner only |
+| Goals `/api/engagement/goals/**`, todos `/api/engagement/todos/**`, `/api/engagement/imports` | Owner only | Owner only |
 
 - **Event writes are refused before routing.** Employees, department heads and
   finance managers get 403 on any write under `/events`, even with a malformed body,
@@ -65,8 +65,10 @@ the parent and nothing changes in ems-common. Validation and AspectJ (for
   body), and another user's id returns 404, never 403. HR, admins and managers get no
   route to someone else's goals or todos. Adding one would be a separate, explicit
   requirement.
-- **Item 41 must add per-row ownership checks.** The URL rules only require
-  authentication on `/me/**`.
+- **Per-row ownership (item 41).** The URL rules only require authentication; every
+  goal and todo query filters on the owner, and links are checked in the service and by
+  a composite foreign key. Item 41 moved the planned `/me/goals` and `/me/todos` paths
+  to `/goals` and `/todos`, as its spec requires; nothing had been published under `/me`.
 
 ## Time contract (items 40–41)
 
@@ -77,7 +79,7 @@ normalised to UTC. A local date-time without an offset is rejected with 400, nev
 guessed. `endsAt` must be after `startsAt`.
 
 **Date-only values belong to the configured zone.** All-day events use `startDate`
-and `endDate` (inclusive), and goals and todos use `dueDate`, all as `YYYY-MM-DD`.
+and `endDate` (inclusive), goals use `targetDate` and todos `dueDate`, all as `YYYY-MM-DD`.
 They are interpreted in `ENGAGEMENT_TIMEZONE` (IANA ID, default `Asia/Colombo`) and are
 never turned into instants. "Today", "overdue" and "upcoming" are evaluated in that
 zone. An event is either timed or all-day, never both.
@@ -94,9 +96,8 @@ convert its local bounds to instants. All-day events overlap a window when their
 dates, taken in the configured zone, intersect it.
 
 **Event messages.** These are defined in the item 40 section below. They replace the
-`engagement.event-*` names reserved here earlier. Goals and todos are private and
-publish no events unless a later requirement (such as reminders) defines a payload
-without their content.
+`engagement.event-*` names reserved here earlier. Goals and todos publish only a few
+lifecycle events with ids and no content; see the item 41 section.
 
 Item 40 events are always timed. All-day dates stay part of the contract for later
 use, but item 40 does not implement them.
@@ -116,7 +117,8 @@ These are the same rules as recruitment.
   fetched broadly and filtered afterwards.
 - Every ordering ends with `id`, so pages are stable:
   - Events: `startsAt`, or `startDate` at midnight in the configured zone, then `id`.
-  - Goals: `dueDate`, with no due date last, then `createdAt`, then `id`.
+  - Goals: status (ACTIVE, COMPLETED, ARCHIVED), then `targetDate` with no date last,
+    then `createdAt`, then `id`.
   - Todos: open before done, then `dueDate` with no due date last, then `createdAt`,
     then `id`.
 - Every update carries a `version`. A stale version returns 409.
@@ -197,6 +199,92 @@ with the zone and its offset, for example "Asia/Colombo (GMT+5:30)".
   are unchanged.
 - An unsupported method now returns 405 instead of 500.
 - The new event routes are under the existing `/api/engagement/**` gateway route.
+
+## Item 41: personal goals and todos (implemented)
+
+Branch `feat/goals-and-todos`, cut from development `e66fe2c` (item 40 merged). The
+frontend branch of the same name is cut from `6684cb2`.
+
+**Data (V3__goals_todos.sql).**
+- `goal`: owner, title (≤ 200), description (≤ 2000), optional `target_date`,
+  `progress` 0–100 (CHECK), status ACTIVE/COMPLETED/ARCHIVED, `version`, timestamps and
+  `completed_at`. CHECKs keep COMPLETED ⇔ `completed_at`, and COMPLETED ⇒ progress 100.
+- `todo`: owner, title, optional `due_date`, `completed` + `completed_at`, optional
+  `goal_id`, `version`, timestamps.
+- **Same-owner links in the database.** `todo (goal_id, owner_user_id)` references
+  `goal (id, owner_user_id)`, so a todo can never point at another user's goal, even
+  through a bug in the service. Deleting a goal sets only `goal_id` to null; its todos stay.
+- `legacy_import_record (owner, kind, local_id)` → `target_id`, `import_id`: the
+  per-record deduplication key for imports.
+
+**API** (owner = authenticated gateway user; never accepted from path or body).
+
+| Method/path | Result |
+| --- | --- |
+| GET `/goals?status=&page=&limit=` | Own goals. Default statuses ACTIVE+COMPLETED; `status=ARCHIVED` shows the archive |
+| POST `/goals` | 201. `{title, description?, targetDate?, progress?}` |
+| GET/PUT `/goals/{id}` | PUT replaces `{version, title, description, targetDate, progress, status}`. COMPLETED forces progress 100 |
+| DELETE `/goals/{id}?version=` | 204; linked todos are kept, unlinked |
+| GET `/todos?filter=OPEN\|DONE\|ALL&goalId=&page=&limit=` | Own todos (default limit 50) |
+| POST `/todos` | 201. `{title, dueDate?, goalId?}` |
+| GET/PUT `/todos/{id}` | PUT replaces `{version, title, dueDate, completed, goalId}` |
+| DELETE `/todos/{id}?version=` | 204 |
+| POST `/imports` | One-time import of browser-local records (below) |
+
+All paths are under `/api/engagement`. Responses include `overdue` (computed in the
+configured zone), goal todo counts and the todo's goal title. The contract is in
+`engagement-service/openapi.json`.
+
+**Rules.**
+- Another user's id, a guessed id and a missing id all return the same 404, for read,
+  update, delete and as a `goalId` link on create or update. HR and admins have no access.
+- A stale `version` returns 409 and changes nothing.
+- Progress must be a JSON whole number 0–100: `-1`, `101`, `50.5` and `"abc"` return 400
+  (`WholeNumber` stops Jackson from truncating `50.5` to 50). Dates must be between
+  2000-01-01 and ten years from today. Titles reject control characters.
+- New todos cannot be linked to an archived goal (409). A todo already linked keeps its link.
+- The service checks and share-locks the goal before linking, so a concurrent delete
+  cannot produce a dangling link.
+
+**Events** (outbox, ids only, no titles, descriptions or progress values):
+
+| Type | When |
+| --- | --- |
+| `goal.created` | A goal is created through the API |
+| `goal.completed` | Status changes to COMPLETED |
+| `goal.archived` | Status changes to ARCHIVED |
+| `todo.completed` | A todo changes from open to done |
+| `personal.imported` | An import created at least one record (`importId`, `userId`, `created`) |
+
+Edits, progress changes, reopenings and deletes publish nothing, so typing or dragging
+never produces a stream of messages. No consumer subscribes yet. These are hooks for
+later reminders or recognition.
+
+**Legacy import.** `POST /imports` takes
+`{importId, goals:[{localId, title, description?, targetDate?, progress?, status?}],
+todos:[{localId, title, dueDate?, completed?, goalLocalId?}]}`, up to 200 goals and 500
+todos. It runs as one transaction: any invalid record, a duplicate `localId` or an
+unknown `goalLocalId` gives 400 and writes nothing. Each record's
+`(owner, kind, localId)` is claimed with `INSERT … ON CONFLICT DO NOTHING` before the
+row is written. A retry, whether with the same `importId` after a lost response, with
+a new `importId`, or as a concurrent duplicate request, returns the first id with
+`created: false`. Another user's identical local ids create that user's own records.
+A goal the user deleted after importing it is not recreated, and todos that pointed at
+it come in unlinked. The browser must keep its local copy until it has this response.
+
+**Frontend finding: there was no legacy data to import.** The spec assumed dashboard
+goals and todos stored in `localStorage`. `ems-frontend` had no goals or todos UI, and
+`git log -S localStorage` shows that `localStorage` only ever held the auth "user" key,
+so no browser can hold such records. Following "add optional import only if real legacy
+data is present", the frontend has **no import UI**. The endpoint stays as the backend
+contract, tested, for any client that does hold local records. The dashboard goals and
+todos panels are therefore new and API-backed, not a rewiring of existing components.
+
+**Dependencies and compatibility.** No new dependencies. The changes are additive: a new
+migration (V3) with three new tables, new endpoints under the existing route and new
+outbox event types with no consumers. No existing endpoint, table or message changes.
+The `/me/goals` and `/me/todos` paths reserved in item 39 were never implemented, and
+item 41 uses `/goals` and `/todos`.
 
 ## Messaging
 
@@ -305,3 +393,59 @@ The tests use only disposable containers, never shared databases or brokers:
 - Not exercised: delivery from engagement-service through a live broker into a
   running notification-service and on to SMTP (each half is tested separately);
   real gateway tokens on the new routes; Compose deployment.
+
+## Executed evidence — item 41 (25 December 2026)
+
+**Backend.** `TESTCONTAINERS_RYUK_DISABLED=true mvn -B -pl ems-common,api-gateway,engagement-service -am verify`
+ended in **BUILD SUCCESS**, with Spotless clean. engagement-service: EngagementIntegrationTest 6,
+EngagementMessagingIntegrationTest 5, EventIntegrationTest 5, MessagingConfigTest 1 and
+**PersonalIntegrationTest 4**, with no failures. The two opt-in browser fixtures were
+skipped. The migration-count assertion in EngagementIntegrationTest was raised from 2 to
+3 for V3. `PersonalIntegrationTest` covers:
+- Lifecycle and ordering: create, list, page, filter (OPEN/DONE/goal), complete,
+  archive, delete-keeps-todos-unlinked, and the exact outbox sequence. Payloads hold only
+  ids, `userId` and `occurredAt`.
+- Isolation: user 202 and HR get empty lists and 404 for read, update, delete and
+  `goalId` filter on user 201's ids. Linking to another user's goal on create or update
+  gives 404, and a direct SQL cross-owner link fails on `todo_goal`. `ownerUserId` in
+  the body is ignored. Anonymous requests get 401.
+- Validation and versions: progress -1, 101, 1000, "abc" and 50.5 give 400 with nothing
+  written. Bad dates, titles, UUIDs, limit and status give 400. Stale versions on PUT
+  and DELETE give 409. An archived goal refuses new todos with 409.
+- Import: the first import creates 4 records. An exact retry creates 0 and skips 4 with
+  the same ids. A new import id with an overlapping record creates only the new one and
+  links through the earlier goal mapping. Another user's identical local ids create
+  separate records. A deleted imported goal is not recreated. Invalid, duplicate or
+  unknown-link requests give 400 with nothing written. Only `personal.imported` events
+  are published.
+
+**Frontend** (`ems-frontend`, `feat/goals-and-todos`):
+- `npx tsc --noEmit` passed.
+- `npm run lint` showed 0 errors and the 6 existing warnings, all in untouched files.
+- `npm run build` succeeded.
+- Types were generated from `engagement-service/openapi.json` into
+  `app/(user)/dashboard/contract.d.ts`.
+
+**Browser** (Next dev server, stub gateway on 8080 → disposable `GoalsBrowserFixtureTest`
+backend on an empty Testcontainers database, user 8 and then user 9):
+- Empty states rendered. A progress of 150 was blocked by the form. A goal ("Learn
+  Kotlin", target 2027-03-31, 20%) and a todo linked to it were created through the UI.
+- A todo edited behind the UI's back and then ticked with the stale version showed the
+  409 message, rolled back the optimistic tick and loaded the server copy. Ticking it
+  again succeeded.
+- After a reload both records were still there. The goal showed "0 open / 1 done" and
+  the Done filter listed the todo.
+- After signing out and in as user 9: empty dashboard. Every one of user 8's ids gave 404
+  for GET, PUT and DELETE, as a `goalId` link on POST /todos, and as a `goalId` filter
+  (0 items).
+- Signing back in as user 8 showed both records unchanged. Complete set the goal to
+  100% and Completed.
+
+**Not exercised:**
+- The real api-gateway with RS256 tokens. Gateway forwarding is unchanged and was
+  verified in item 39.
+- A real second browser profile. A sign-out and sign-in in the same pane stood in for
+  it, and the server is the only store.
+- The legacy-import UI, which does not exist because no legacy data exists (see above).
+- RabbitMQ delivery of the new event types, which have no consumers. Item 39's
+  messaging suite still passes.
