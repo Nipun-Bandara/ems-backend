@@ -17,6 +17,12 @@ public class EngagementExceptionHandler extends BaseExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, "Not Found", "Resource not found", request);
     }
 
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> methodNotAllowed(Exception ex, HttpServletRequest request) {
+        return buildResponse(
+                HttpStatus.METHOD_NOT_ALLOWED, "Method Not Allowed", "This method is not supported here", request);
+    }
+
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> invalidJson(Exception ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, "Bad Request", "A valid JSON request body is required", request);

@@ -78,6 +78,9 @@ class EngagementMessagingIntegrationTest {
     @Autowired
     JsonMapper json;
 
+    @Autowired
+    EventService events;
+
     @BeforeEach
     void probe() {
         // Durable, so it survives the broker application restart below.
@@ -169,5 +172,35 @@ class EngagementMessagingIntegrationTest {
         // Other services' retry keys never reach engagement.q.
         rabbit.convertAndSend(RabbitTopologyConfig.EVENTS_EXCHANGE, "recruitment.retry", event);
         assertThat(rabbit.receive("engagement.q", 1_000)).isNull();
+    }
+
+    @Test
+    void cancellationSendsOneTargetedNoticePerCurrentAttendeeThroughTheBroker() throws Exception {
+        String notices = "engagement.test-notices";
+        admin.declareQueue(new Queue(notices, true));
+        admin.declareBinding(BindingBuilder.bind(new Queue(notices))
+                .to(new TopicExchange(RabbitTopologyConfig.EVENTS_EXCHANGE))
+                .with("event.cancellation-notice"));
+        admin.purgeQueue(notices, false);
+        var start = java.time.Instant.now().plus(java.time.Duration.ofDays(3));
+        var event = events.create(
+                7,
+                new Models.EventInput(
+                        "Quiz night", "", start, start.plus(java.time.Duration.ofHours(2)), "Hall", 10, "People team"));
+        events.attend(301, event.id());
+        events.attend(302, event.id());
+        events.attend(303, event.id());
+        events.withdraw(303, event.id());
+        events.cancel(7, event.id(), new Models.CancelInput(0L, "Hall flooded"));
+        var recipients = new java.util.HashSet<Long>();
+        for (int i = 0; i < 2; i++) {
+            var message = rabbit.receive(notices, 15_000);
+            assertThat(message).isNotNull();
+            var envelope = json.readTree(message.getBody());
+            assertThat(envelope.path("type").asString()).isEqualTo("event.cancellation-notice");
+            recipients.add(envelope.path("payload").path("recipientUserId").asLong());
+        }
+        assertThat(recipients).containsExactlyInAnyOrder(301L, 302L);
+        assertThat(rabbit.receive(notices, 1_000)).isNull();
     }
 }

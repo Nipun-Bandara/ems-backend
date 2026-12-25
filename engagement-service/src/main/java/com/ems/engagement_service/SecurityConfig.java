@@ -49,6 +49,11 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/engagement/admin/**")
                         .hasAnyRole("HR_MANAGER", "SYSTEM_ADMIN")
+                        // Each user answers for themselves; the only event write open to employees.
+                        .requestMatchers(HttpMethod.POST, "/api/engagement/events/*/rsvp")
+                        .authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/engagement/events/*/rsvp")
+                        .authenticated()
                         // Shared events are company-wide: only HR/admin write them. Refused before any
                         // handler or body parsing, so employees get 403 rather than 400 or 404.
                         .requestMatchers(HttpMethod.POST, "/api/engagement/events", "/api/engagement/events/**")
