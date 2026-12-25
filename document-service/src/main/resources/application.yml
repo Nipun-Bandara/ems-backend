@@ -65,3 +65,14 @@ ems:
         base-url: ${LETTER_AI_BASE_URL:}
         max-tokens: ${LETTER_AI_MAX_TOKENS:4000}
         share-purpose: ${LETTER_AI_SHARE_PURPOSE:true}
+    # PDF rendering and issue (item 47): server-owned layout, bundled fonts, no remote resources.
+    render:
+      worker-enabled: ${LETTER_RENDER_WORKER_ENABLED:true}
+      poll-interval: ${LETTER_RENDER_POLL_INTERVAL:2s}
+      lease: ${LETTER_RENDER_LEASE:2m}
+      timeout: ${LETTER_RENDER_TIMEOUT:45s}
+      max-attempts: ${LETTER_RENDER_MAX_ATTEMPTS:3}
+      retry-backoff: ${LETTER_RENDER_RETRY_BACKOFF:15s}
+      organisation-name: ${LETTER_ORGANISATION_NAME:}
+      zone: ${LETTER_ZONE:}
+      preview-url-ttl: ${LETTER_PREVIEW_URL_TTL:5m}

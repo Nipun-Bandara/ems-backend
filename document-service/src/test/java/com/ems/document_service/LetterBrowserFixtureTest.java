@@ -18,11 +18,12 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Opt-in, disposable backend (PostgreSQL only; storage and messaging off) for letter browser
- * checks. Users: 7 = HR (reviewer), 8 = employee with a complete record, 9 = employee whose
+ * Opt-in, disposable backend (PostgreSQL and MinIO; messaging off) for letter browser checks. Users: 7 = HR (reviewer), 8 = employee with a complete record, 9 = employee whose
  * profile never arrived (join date and name missing).
  *
  * <p>With {@code LETTER_BROWSER_AI=true} the AI drafting adapter is on and pointed at a local
@@ -32,8 +33,17 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class LetterBrowserFixtureTest {
     @Test
     void serve() throws Exception {
-        try (var db = new PostgreSQLContainer("postgres:17").withDatabaseName("letter_browser_fixture")) {
+        try (var db = new PostgreSQLContainer("postgres:17").withDatabaseName("letter_browser_fixture");
+                var minio = new GenericContainer<>(
+                                "dappros/minio:RELEASE.2025-09-07T16-13-09Z@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0")
+                        .withEnv("MINIO_ROOT_USER", "ems_minio")
+                        .withEnv("MINIO_ROOT_PASSWORD", "ems_local_dev")
+                        .withCommand("server", "/data")
+                        .withExposedPorts(9000)
+                        .waitingFor(Wait.forHttp("/minio/health/ready").forPort(9000))) {
             db.start();
+            minio.start();
+            String storage = "http://" + minio.getHost() + ":" + minio.getMappedPort(9000);
             HttpServer stub = "true".equals(System.getenv("LETTER_BROWSER_AI")) ? aiStub() : null;
             var args = new ArrayList<>(
                     List.of("--spring.profiles.active=test", "--ems.letters.generation.poll-interval=1s"));
@@ -49,7 +59,13 @@ class LetterBrowserFixtureTest {
                             "--spring.config.import=",
                             "--server.port=0",
                             "--ems.messaging.enabled=false",
-                            "--ems.storage.enabled=false",
+                            "--ems.storage.endpoint=" + storage,
+                            "--ems.storage.public-endpoint=" + storage,
+                            "--ems.storage.access-key=ems_minio",
+                            "--ems.storage.secret-key=ems_local_dev",
+                            "--ems.storage.path-style-access=true",
+                            "--ems.letters.render.poll-interval=1s",
+                            "--ems.letters.render.organisation-name=Ceylon Software (Pvt) Ltd",
                             "--management.health.rabbit.enabled=false",
                             "--spring.datasource.url=" + db.getJdbcUrl(),
                             "--spring.datasource.username=" + db.getUsername(),

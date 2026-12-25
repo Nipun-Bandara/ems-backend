@@ -58,6 +58,14 @@
             <artifactId>anthropic-java</artifactId>
             <version>3.27.0</version>
         </dependency>
+        <!-- Letter PDFs (item 47): HTML/CSS to PDF in pure Java on Apache PDFBox 3. LGPL-2.1+,
+             used unmodified as a library. No browser or native binaries; remote resources are
+             blocked by the renderer configuration. -->
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.4.1</version>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
