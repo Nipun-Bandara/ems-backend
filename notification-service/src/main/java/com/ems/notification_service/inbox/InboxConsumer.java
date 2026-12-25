@@ -50,7 +50,9 @@ public class InboxConsumer {
             "claim.approved",
             "claim.rejected",
             "referral.status-changed",
-            "event.cancellation-notice");
+            "event.cancellation-notice",
+            "letter.requested",
+            "letter.reviewed");
 
     /** Every link a notification can carry. Checked again by the database constraint. */
     public static final Set<String> PATHS = Set.of(
@@ -60,7 +62,9 @@ public class InboxConsumer {
             "/claims",
             "/claims/review",
             "/referrals",
-            "/events");
+            "/events",
+            "/letters",
+            "/letters/review");
 
     private static final int MAX_REVIEWERS = 500;
 
@@ -266,7 +270,48 @@ public class InboxConsumer {
                         "\"%s\", which you were attending, has been cancelled.".formatted(clip(title, 150)),
                         "/events"));
             }
+            case "letter.requested" -> {
+                if (!"REQUESTED".equals(p.path("status").asString(""))) yield List.of();
+                UUID id = uuid(p, "requestId");
+                String label = letterLabel(p);
+                yield reviewers(p, id(p, "employeeId")).stream()
+                        .map(reviewer -> new Notice(
+                                reviewer,
+                                "letter.review:" + id + ":v" + version(p),
+                                "LETTER_REVIEW",
+                                "Letter request to review",
+                                "A %s request is waiting for HR review.".formatted(label),
+                                "/letters/review"))
+                        .toList();
+            }
+            case "letter.reviewed" -> {
+                String outcome = p.path("outcome").asString("");
+                String status = p.path("status").asString("");
+                boolean approved = outcome.equals("APPROVED") && status.equals("APPROVED_FOR_GENERATION");
+                if (!approved && !(outcome.equals("REJECTED") && status.equals("REJECTED")))
+                    throw new IllegalArgumentException("Invalid letter review outcome");
+                UUID id = uuid(p, "requestId");
+                String label = letterLabel(p);
+                yield List.of(new Notice(
+                        id(p, "employeeId"),
+                        "letter.reviewed:" + id,
+                        approved ? "LETTER_APPROVED" : "LETTER_REJECTED",
+                        approved ? "Letter request approved" : "Letter request rejected",
+                        approved
+                                ? "Your %s request is approved. The letter is prepared next; track it under Letters."
+                                        .formatted(label)
+                                : "Your %s request was rejected. Open it to see the reason.".formatted(label),
+                        "/letters"));
+            }
             default -> null;
+        };
+    }
+
+    private static String letterLabel(JsonNode p) {
+        return switch (p.path("letterType").asString("")) {
+            case "EMPLOYMENT_CONFIRMATION" -> "employment confirmation letter";
+            case "SERVICE_LETTER" -> "service letter";
+            default -> throw new IllegalArgumentException("Invalid letterType");
         };
     }
 

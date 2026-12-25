@@ -235,7 +235,9 @@
           "/claims",
           "/claims/review",
           "/referrals",
-          "/events"
+          "/events",
+          "/letters",
+          "/letters/review"
         ],
         "description": "Relative frontend path; never an external URL"
       },
