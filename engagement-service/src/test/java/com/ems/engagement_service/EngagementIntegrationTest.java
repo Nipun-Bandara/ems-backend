@@ -49,7 +49,7 @@ class EngagementIntegrationTest {
     @Test
     void emptyDatabaseMigratesAndCommonOutboxIsInstalled() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success=true", Integer.class))
-                .isEqualTo(1);
+                .isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM processed_event", Integer.class))
@@ -106,12 +106,19 @@ class EngagementIntegrationTest {
                         .andExpect(status().isForbidden())
                         .andExpect(jsonPath("$.status").value(403));
             }
-            // HR passes the policy and reaches routing; items 40–41 supply the handlers.
-            mvc.perform(request(method, path).header("X-User-Id", "7").header("X-User-Roles", "HR_MANAGER"))
-                    .andExpect(status().isNotFound());
+            // HR passes the URL policy and reaches the handlers (which then validate the request).
+            int hr = mvc.perform(request(method, path).header("X-User-Id", "7").header("X-User-Roles", "HR_MANAGER"))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+            assertThat(hr).as("%s %s as HR", method, path).isNotIn(401, 403).isLessThan(500);
         }
-        // Reads and personal routes are not HR-only.
+        // Reads and each user's own RSVP are not HR-only.
         mvc.perform(get("/api/engagement/events").header("X-User-Id", "42").header("X-User-Roles", "EMPLOYEE"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/engagement/events/0b6f3c39-5a50-4c7e-9a43-5d2f7f0c1a11/rsvp")
+                        .header("X-User-Id", "42")
+                        .header("X-User-Roles", "EMPLOYEE"))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/engagement/me/todos").header("X-User-Id", "42").header("X-User-Roles", "EMPLOYEE"))
                 .andExpect(status().isNotFound());

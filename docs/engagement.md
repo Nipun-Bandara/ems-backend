@@ -1,4 +1,4 @@
-# Engagement — item 39 foundation (contracts for items 40–41)
+# Engagement — item 39 foundation, item 40 events (contracts for item 41)
 
 ## PR description and compatibility
 
@@ -50,14 +50,16 @@ the parent and nothing changes in ems-common. Validation and AspectJ (for
 
 | Resource | Read | Write |
 | --- | --- | --- |
-| Shared events `/api/engagement/events/**` | Any authenticated user. Item 40 decides whether drafts are hidden from employees | **HR_MANAGER, SYSTEM_ADMIN only** (POST, PUT, PATCH, DELETE) |
+| Shared events `/api/engagement/events/**` | Any authenticated user (there are no drafts) | **HR_MANAGER, SYSTEM_ADMIN only** (POST, PUT, PATCH, DELETE), except each user's own RSVP |
+| Own RSVP `POST`/`DELETE /api/engagement/events/{id}/rsvp` | The caller's own answer | Any authenticated user, for themselves only |
 | Administration `/api/engagement/admin/**` | HR_MANAGER, SYSTEM_ADMIN | HR_MANAGER, SYSTEM_ADMIN |
 | Goals `/api/engagement/me/goals/**`, todos `/api/engagement/me/todos/**` | Owner only | Owner only |
 
 - **Event writes are refused before routing.** Employees, department heads and
-  finance managers get 403 on any write under `/events` even before item 40 adds the
-  handlers, and even with a malformed body, so a missing handler can never open a
-  write path.
+  finance managers get 403 on any write under `/events`, even with a malformed body,
+  so a missing handler can never open a write path. The one exception is
+  `/events/*/rsvp` (POST and DELETE), where the user is always the caller's gateway id.
+  Controllers repeat the HR rule with `@PreAuthorize`.
 - **Goals and todos are private.** The owner is always the gateway `userId`, stored
   immutably on the row. A request can never name an owner (no `userId` in the path or
   body), and another user's id returns 404, never 403. HR, admins and managers get no
@@ -91,12 +93,13 @@ days, otherwise 400. To get a calendar day or month in the configured zone, clie
 convert its local bounds to instants. All-day events overlap a window when their
 dates, taken in the configured zone, intersect it.
 
-**Event messages.** Item 40 may publish `engagement.event-published`,
-`engagement.event-updated` and `engagement.event-cancelled` through the outbox, with
-`eventId`, `title`, `version`, `startsAt`/`endsAt` (UTC) or `startDate`/`endDate`, and
-`timezone`. Descriptions, attendee lists and personal data are left out. Goals and
-todos are private and publish no events unless a later requirement (such as
-reminders) defines a payload without their content.
+**Event messages.** These are defined in the item 40 section below. They replace the
+`engagement.event-*` names reserved here earlier. Goals and todos are private and
+publish no events unless a later requirement (such as reminders) defines a payload
+without their content.
+
+Item 40 events are always timed. All-day dates stay part of the contract for later
+use, but item 40 does not implement them.
 
 ## Pagination contract (items 40–41)
 
@@ -117,6 +120,83 @@ These are the same rules as recruitment.
   - Todos: open before done, then `dueDate` with no due date last, then `createdAt`,
     then `id`.
 - Every update carries a `version`. A stale version returns 409.
+
+## Item 40: company events and RSVP (implemented)
+
+Branch `feat/events`. The contract is in `engagement-service/openapi.json`.
+
+| API (under `/api/engagement`) | Access | Behaviour |
+| --- | --- | --- |
+| GET `/events` | Any authenticated user | `upcoming` (default true: not yet ended), or `from`+`to` (overlap `[from,to)`, ≤ 366 days), `status`, `page`, `limit` (1–100, default 20); ordered by `startsAt`, `id` |
+| GET `/events/{id}` | Any authenticated user | Detail with `attending`, `remaining` (null when uncapped), the caller's own `myRsvp`, `rsvpOpen` |
+| POST `/events` | HR_MANAGER, SYSTEM_ADMIN | 201. `{title, description?, startsAt, endsAt, location, capacity?, organizer}` |
+| PUT `/events/{id}` | HR_MANAGER, SYSTEM_ADMIN | `{version, ...}`; only before the event starts; capacity can't go below `attending` (409) |
+| POST `/events/{id}/cancel` | HR_MANAGER, SYSTEM_ADMIN | `{version, reason}`; final; refused once the event has ended |
+| GET, POST, DELETE `/events/{id}/rsvp` | The caller, for themselves | Read, attend or withdraw your own RSVP. Repeating an attend or a withdraw changes nothing and returns 200 with the current state |
+| GET `/admin/events/{id}/attendees` | HR_MANAGER, SYSTEM_ADMIN | User ids of the people going, paginated |
+| GET `/admin/events/{id}/history` | HR_MANAGER, SYSTEM_ADMIN | Creation, edits and cancellation with actor and reason |
+
+**States.** `PUBLISHED → CANCELLED`, with no drafts and no deletion. Cancellation
+records who, when and the reason, both on the event and as an `event_history` row.
+`event_history` stores a snapshot after every change, so earlier versions stay readable.
+
+**Schedule rules.** `endsAt` must be after `startsAt`, an event lasts at most 14 days,
+it starts in the future, and at most two years ahead. Times are rounded to the
+millisecond.
+
+**RSVP and capacity.**
+- `event_rsvp` has primary key `(event_id, user_id)`, so a retry updates the same row
+  and never adds one. A withdrawal sets `WITHDRAWN`, which keeps the record.
+- Each RSVP change locks the event row (`FOR UPDATE`) before checking capacity and
+  updating the `attending` counter. When two people request the last place at once,
+  one gets 200 and the other gets 409 "This event is full".
+- A CHECK constraint (`attending <= capacity`) backs this up in the database.
+- Cancelled events refuse RSVPs and withdrawals (409), and so do events that have
+  started. A cancelled event's RSVPs stay frozen as they were.
+
+**What employees see.** Counts and remaining places, plus their own answer only.
+Attendee identities are visible only on the HR attendee route.
+
+**Messages (through the outbox).**
+- **Event changes:** `event.created`, `event.updated` and `event.cancelled` carry
+  `eventId, title, startsAt, endsAt (UTC), location, capacity, status, version,
+  timezone`, plus `reason` when cancelled. There is no description and no attendee
+  data.
+- **RSVPs:** `event.rsvp-confirmed` and `event.rsvp-withdrawn` carry
+  `eventId, userId, status, attending, capacity`. They concern only the user who
+  answered, and are emitted only when the answer actually changes.
+- **Cancellation notices:** in the same transaction as the cancellation, each person
+  still going gets their own `event.cancellation-notice` (the public event fields plus
+  `recipientUserId`). No single message carries the attendee list.
+
+**Notifications.** notification-service (`V10__event_notification.sql`) binds
+`notification.engagement.q` to `event.cancellation-notice` and `user.verified`.
+- It stores one delivery per event and recipient (`UNIQUE(company_event_id,
+  recipient_user_id)`, so duplicate messages are harmless).
+- It renders the schedule in the event's zone, e.g. "Thu 31 Dec 2026, 18:00–21:00
+  (Asia/Colombo, GMT+05:30)".
+- It sends the `event.cancelled` template with backoff and a stable Message-ID.
+- Its contact snapshot is seeded from the existing claim contacts.
+- Delivery is asynchronous: the email goes out after the outbox, the broker and the
+  delivery poller have each run.
+
+**Frontend.** The `/events` page shows:
+- Upcoming cards, a date-range filter (calendar days in the company zone) and a
+  status filter.
+- A detail view with remaining places from server state, and RSVP or withdraw.
+- For HR: create and edit (times entered in the company zone), cancel with a reason,
+  and the attendee list.
+
+The page asks the service (`/admin/ping`) on the server before rendering HR
+controls, and the service enforces the same rule on every call. All times are shown
+with the zone and its offset, for example "Asia/Colombo (GMT+5:30)".
+
+**Dependencies and compatibility.**
+- Adds the parent-managed `spring-boot-starter-validation` to engagement-service.
+- Migrations V2 (engagement) and V10 (notification) only add tables. Existing routes
+  are unchanged.
+- An unsupported method now returns 405 instead of 500.
+- The new event routes are under the existing `/api/engagement/**` gateway route.
 
 ## Messaging
 
@@ -180,3 +260,48 @@ The tests use only disposable containers, never shared databases or brokers:
   - Real identity-issued tokens: the probe signs its own RS256 tokens and serves them
     from a local JWKS.
   - Consumers on `engagement.q`, which arrive with items 40–41.
+
+## Executed evidence — item 40 (25 December 2026)
+
+- Focused: `TESTCONTAINERS_RYUK_DISABLED=true mvn -B -pl ems-common,api-gateway,engagement-service,notification-service -am verify`
+  passed: ems-common 15 (1 skipped), api-gateway 1, notification-service 23,
+  engagement-service 17.
+- **`EventIntegrationTest`** (5 tests):
+  - Browsing works; three RSVPs from the same user make one row; three withdrawals
+    are harmless; withdrawing without an RSVP is a no-op.
+  - Retries emit no events; HR-only attendee routes; unknown ids return 404.
+  - Five rounds of eight concurrent RSVPs for the last place each give exactly one
+    success and seven "full" responses, with `attending == capacity`.
+  - Cancellation: reason required, stale version 409, frozen RSVPs, edit and
+    re-cancel refused, history created → updated → cancelled, an `event.cancelled`
+    payload with only event fields, and notices for exactly the three people still
+    going (not the one who withdrew).
+  - Schedule, capacity and text validation; an offset is required and normalised to
+    UTC; capacity can't drop below `attending`; started events are locked.
+  - Upcoming, date-window, status and paging filters.
+- **`EngagementMessagingIntegrationTest`** (real RabbitMQ): a cancellation puts one
+  `event.cancellation-notice` per current attendee on `ems.events`.
+- **`EventNotificationIntegrationTest`**: schedule formatting in the event zone; one
+  delivery per attendee despite duplicate messages; waits for the contact snapshot;
+  retries after an SMTP failure; one recipient per email.
+- **Browser check** (Next dev server, stub gateway, `EventBrowserFixtureTest` on
+  disposable PostgreSQL):
+  - Employee 8: the cards show Colombo times with the zone. RSVP to a one-place
+    event; a repeated RSVP left it at one attendee.
+  - Employee 9 saw "Event is full" (disabled), and the API answered 409.
+  - Three rounds of simultaneous RSVPs over HTTP each gave exactly one 200 and one
+    409.
+  - HR: the form refused an end before the start; 07:00 in Colombo was saved as
+    01:30Z; editing reloaded 07:00 and kept the time unchanged.
+  - HR cancelled an event with a reason. Afterwards RSVPs and withdrawals got 409,
+    and an employee trying to cancel got 403. The fixture's outbox held one
+    `event.cancelled` plus notices for users 8 and 9, and the history recorded the
+    reason.
+  - No console errors.
+- Frontend: `npx tsc --noEmit`, `npm run lint` (0 errors; the 6 warnings are all in
+  files this change doesn't touch) and `npm run build` passed. The zone helpers were
+  checked against Colombo, London and New York times, including both DST
+  transitions.
+- Not exercised: delivery from engagement-service through a live broker into a
+  running notification-service and on to SMTP (each half is tested separately);
+  real gateway tokens on the new routes; Compose deployment.
