@@ -131,6 +131,87 @@ Never query another service's database for this.
   - each document is handled in its own transaction, and a failure is retried on the next run.
 - Audit rows are never updated or deleted.
 
+## Letter requests (item 45)
+
+Employees request letters and HR reviews them. Generation and issue come in later items. Their
+states already exist, so the lifecycle is explicit now.
+
+### Types, templates and facts
+
+- Types: `EMPLOYMENT_CONFIRMATION` and `SERVICE_LETTER`.
+- Templates (`letter_template`) are HR-managed and versioned. Each save adds the next immutable
+  version, enforced by a trigger. New requests use the newest version of their type, and a request
+  keeps the version it was made with. V3 seeds version 1 of each type.
+- Placeholders use `{{name}}` from a fixed catalog (`GET /api/documents/letters/templates/placeholders`):
+  - employment facts: `employee.fullName`, `firstName`, `lastName`, `joinDate`, `employmentStatus`,
+    `email`, `designationId`, `departmentId`;
+  - request and issue values: `request.recipient`, `request.purpose`, `letter.date`.
+- A save is refused with 400 for an unknown or malformed placeholder, or when one of the type's
+  required placeholders is missing:
+  - employment confirmation: full name, join date, employment status and recipient;
+  - service letter: full name, join date and recipient.
+- Facts come only from the employee projection, which holds what identity and employee-service
+  published. The request body has no fact fields; extra JSON is ignored.
+  - On submit, the request stores `requestedFacts`. Each fact has its value, source stream and
+    that stream's version time (`asOf`). `missingFacts` lists every required fact the records lack.
+  - A request is still accepted when facts are missing, and they are shown explicitly.
+  - Approval re-reads the facts and stores them as `approvedFacts`. It is **refused (409) while any
+    required fact is missing**, so a missing fact never reaches generated content. HR can reject it
+    with a reason instead.
+  - An employee unknown to the projection cannot submit (409).
+
+### Lifecycle
+
+| Status | Reached by |
+| --- | --- |
+| REQUESTED | Employee submits. At most one open request per employee and type. |
+| REJECTED | HR rejects, with a required reason. |
+| APPROVED_FOR_GENERATION | HR approves. |
+| CANCELLED | The owner cancels while REQUESTED or APPROVED_FOR_GENERATION. |
+| GENERATING, DRAFT_READY, ISSUED, GENERATION_FAILED | Later generation and issue items. The allowed moves are defined in `LetterStatus`. |
+
+Each change is a compare-and-set on status and version, done in one transaction with a row in
+`letter_request_history`. That table records from, to, actor, reason and time, and is append-only
+by trigger. A repeated or concurrent review therefore gets 409 and cannot record a second,
+contradictory decision. HR cannot review their own request.
+
+### API
+
+| Method and path | Who |
+| --- | --- |
+| `GET /api/documents/letters/permissions` | Any signed-in user. Returns `requester`, `reviewer` and the available types. |
+| `POST /api/documents/letters` (`{type, purpose, recipient}`) | Active employee |
+| `GET /api/documents/letters/me` | Owner |
+| `GET /api/documents/letters/{id}` (includes history) | Owner, HR_MANAGER, SYSTEM_ADMIN. Others get 404. |
+| `POST /api/documents/letters/{id}/cancel` (`{version}`) | Owner. Others get 404. |
+| `GET /api/documents/letters/review?status=` | HR_MANAGER, SYSTEM_ADMIN |
+| `POST /api/documents/letters/review/{id}/approve` (`{version}`) | HR_MANAGER, SYSTEM_ADMIN |
+| `POST /api/documents/letters/review/{id}/reject` (`{version, reason}`) | HR_MANAGER, SYSTEM_ADMIN |
+| `GET` and `POST /api/documents/letters/templates` | HR_MANAGER, SYSTEM_ADMIN |
+| `PUT /api/documents/admin/reviewers/{userId}` (`{active, asOf}`) | SYSTEM_ADMIN |
+
+The reviewer list only decides who is notified about new requests; authorization still uses
+gateway roles. It follows the same replica convention as claims. Bootstrap it the same way as the
+employee projection.
+
+### Events
+
+The service publishes these through its outbox. Payloads carry ids and status only; purpose,
+recipient and facts never leave the service.
+
+| Event | Fields |
+| --- | --- |
+| `letter.requested` | `requestId`, `employeeId`, `letterType`, `status`, `version`, `missingFactCount`, `reviewerIds` |
+| `letter.reviewed` | the same, plus `outcome` (`APPROVED` or `REJECTED`) |
+| `letter.cancelled` | the same, plus `previousStatus` |
+
+notification-service's inbox binds `letter.requested`, which notifies the active reviewers except
+the requester (link `/letters/review`), and `letter.reviewed`, which notifies the owner (link
+`/letters`). The rejection reason is not copied into the notification. notification-service's
+`TargetPath` contract enum gains `/letters` and `/letters/review`. The frontend notification link
+allowlist lives outside this item's scope, so until it is updated these notices show without an
+"Open" link.
+
 ## Frontend
 
 Frontend changes (in the ems-frontend repository):
@@ -140,6 +221,13 @@ Frontend changes (in the ems-frontend repository):
 - Download requests a fresh signed URL each time, which is shown with its expiry time.
 - A missing document and another user's document both show the same "Document not found".
 - The navigation item is visible to all roles, and the route is added to the `proxy.ts` matcher.
+- Letters (item 45):
+  - `/letters` has the request form and the employee's request tracker, with explanations of
+    each status, including the ones that wait for later generation;
+  - `/letters/{id}` shows the detail, the facts snapshot with missing facts flagged, the history,
+    and cancel or HR approve and reject;
+  - `/letters/review` is the HR queue. It is checked on the server through `permissions`, and the
+    API enforces the same rule on every call.
 
 ## Verification
 
@@ -174,6 +262,24 @@ These tests use real PostgreSQL, MinIO and RabbitMQ containers and the packaged 
   - a malformed event parks while a later one still applies.
 - `DocumentBrowserFixtureTest` is opt-in (`DOCUMENT_BROWSER_FIXTURE=true`). It starts a disposable
   backend for browser checks.
+
+Letters (item 45):
+
+```bash
+TESTCONTAINERS_RYUK_DISABLED=true mvn -B -pl ems-common,api-gateway,document-service,notification-service -am verify
+```
+
+- `LetterIntegrationTest` checks that:
+  - submit and approve persist the snapshot, history and events;
+  - a rejection requires a reason;
+  - another employee gets 404 on every per-id route;
+  - a repeated or contradictory review gets 409, and 5 concurrent approve/reject races each
+    record one decision;
+  - missing facts are flagged, approval is refused, and client-sent facts are ignored;
+  - cancel works;
+  - templates are versioned, validated and immutable.
+- `LetterNoticeTest` checks the notification templates.
+- `LetterBrowserFixtureTest` is opt-in (`LETTER_BROWSER_FIXTURE=true`).
 
 Prerequisites not exercised here:
 - a real deployment;

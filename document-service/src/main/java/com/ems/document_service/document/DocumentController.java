@@ -34,7 +34,7 @@ public class DocumentController {
         this.documents = documents;
     }
 
-    static Actor actor(Authentication a) {
+    public static Actor actor(Authentication a) {
         var roles =
                 a.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
         return new Actor(

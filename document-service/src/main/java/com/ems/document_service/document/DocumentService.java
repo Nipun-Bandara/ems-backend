@@ -45,7 +45,7 @@ public class DocumentService {
     }
 
     public record Actor(long userId, boolean hr, boolean admin) {
-        boolean privileged() {
+        public boolean privileged() {
             return hr || admin;
         }
     }
