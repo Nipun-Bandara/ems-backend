@@ -149,7 +149,7 @@ class LetterIntegrationTest {
         assertThat(jdbc.queryForList(
                         "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
                         String.class))
-                .containsExactly("1", "2", "3");
+                .containsExactly("1", "2", "3", "4");
         JsonNode permissions = call(as(get("/api/documents/letters/permissions"), 8, "EMPLOYEE"), 200);
         assertThat(permissions.get("requester").asBoolean()).isTrue();
         assertThat(permissions.get("reviewer").asBoolean()).isFalse();

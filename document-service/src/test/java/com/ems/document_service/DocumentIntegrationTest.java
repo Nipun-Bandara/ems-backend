@@ -166,7 +166,7 @@ class DocumentIntegrationTest {
         assertThat(jdbc.queryForList(
                         "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
                         String.class))
-                .containsExactly("1", "2", "3");
+                .containsExactly("1", "2", "3", "4");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event", Integer.class))
                 .isZero();
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
