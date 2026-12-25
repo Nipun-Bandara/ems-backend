@@ -30,6 +30,11 @@ spring:
               predicates:
                 - Path=/api/recruitment/**
 
+            - id: engagement-service
+              uri: ${ENGAGEMENT_SERVICE_URL:http://localhost:8089}
+              predicates:
+                - Path=/api/engagement/**
+
             - id: claim-service
               uri: ${CLAIM_SERVICE_URL:http://localhost:8087}
               predicates:
