@@ -35,6 +35,11 @@ spring:
               predicates:
                 - Path=/api/engagement/**
 
+            - id: document-service
+              uri: ${DOCUMENT_SERVICE_URL:http://localhost:8090}
+              predicates:
+                - Path=/api/documents/**
+
             # The caller's own in-app notifications only. Audit and actuator paths on
             # notification-service stay unrouted (and are denied by the service itself).
             - id: notification-service

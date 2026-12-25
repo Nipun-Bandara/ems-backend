@@ -28,6 +28,7 @@
         <module>claim-service</module>
         <module>recruitment-service</module>
         <module>engagement-service</module>
+        <module>document-service</module>
     </modules>
 
     <properties>
