@@ -31,7 +31,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(properties = {"ems.messaging.enabled=false", "spring.config.import="})
+@SpringBootTest(properties = {"ems.messaging.enabled=false", "spring.config.import=", "ems.storage.enabled=false"})
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Testcontainers
@@ -73,7 +73,8 @@ class VacancyIntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("TRUNCATE vacancy_audit, vacancy, department_projection, outbox_event, processed_event");
+        jdbc.execute(
+                "TRUNCATE referral_history, referral, referral_cv, vacancy_audit, vacancy, department_projection, outbox_event, processed_event");
         departments.upsert(10, "Engineering", Instant.now().minusSeconds(60));
     }
 

@@ -21,6 +21,7 @@ class VacancyBrowserFixtureTest {
                             "--spring.config.import=",
                             "--server.port=0",
                             "--ems.messaging.enabled=false",
+                            "--ems.storage.enabled=false",
                             "--spring.datasource.url=" + db.getJdbcUrl(),
                             "--spring.datasource.username=" + db.getUsername(),
                             "--spring.datasource.password=" + db.getPassword())) {

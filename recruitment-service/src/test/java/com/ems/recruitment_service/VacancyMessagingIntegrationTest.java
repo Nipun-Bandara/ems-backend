@@ -21,7 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-@SpringBootTest(properties = {"spring.config.import=", "ems.outbox.poll-interval=200ms"})
+@SpringBootTest(properties = {"spring.config.import=", "ems.outbox.poll-interval=200ms", "ems.storage.enabled=false"})
 @ActiveProfiles("test")
 @Testcontainers
 class VacancyMessagingIntegrationTest {

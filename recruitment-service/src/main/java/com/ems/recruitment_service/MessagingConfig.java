@@ -21,7 +21,8 @@ public class MessagingConfig {
     @Bean
     public Declarables recruitmentTopology() {
         return QueueFactory.declare(
-                "recruitment", List.of("department.created", "department.renamed", "department.deleted"));
+                "recruitment",
+                List.of("department.created", "department.renamed", "department.deleted", "user.verified"));
     }
 
     @RabbitListener(queues = "recruitment.q")

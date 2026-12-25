@@ -27,6 +27,17 @@ ems:
   recruitment:
     # Business zone that decides when a closing date (inclusive) has passed.
     timezone: ${RECRUITMENT_TIMEZONE:Asia/Colombo}
+    retention:
+      # Anonymizes decided referrals after `days`. Off until an owner-approved policy exists.
+      enabled: ${REFERRAL_RETENTION_ENABLED:false}
+      days: ${REFERRAL_RETENTION_DAYS:365}
   storage:
-    # No candidate attachments exist in the foundation. Enable with the referral feature.
-    enabled: false
+    # Candidate CVs, private bucket ems-attachments under recruitment/.
+    enabled: ${STORAGE_ENABLED:true}
+    endpoint: ${STORAGE_ENDPOINT:}
+    public-endpoint: ${STORAGE_PUBLIC_ENDPOINT:}
+    region: ${STORAGE_REGION:us-east-1}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    path-style-access: ${STORAGE_PATH_STYLE_ACCESS:false}
+    allowed-origins: ${STORAGE_ALLOWED_ORIGINS:}
