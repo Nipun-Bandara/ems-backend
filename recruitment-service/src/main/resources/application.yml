@@ -24,6 +24,9 @@ logging:
   pattern:
     correlation: "[%X{correlationId:-}] "
 ems:
+  recruitment:
+    # Business zone that decides when a closing date (inclusive) has passed.
+    timezone: ${RECRUITMENT_TIMEZONE:Asia/Colombo}
   storage:
     # No candidate attachments exist in the foundation. Enable with the referral feature.
     enabled: false
