@@ -1,0 +1,256 @@
+# One PostgreSQL cluster per environment, run by CloudNativePG (docs/postgres.md). Each overlay
+# sets the instance count, sizes, storage and synchronous replication for its environment.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ems-postgres
+spec:
+  instances: 1
+  # PostgreSQL 17, the major version local development uses (docker-compose postgres:17).
+  # Minor updates: change the digest; CloudNativePG restarts replicas first, then switches over.
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
+  imagePullPolicy: IfNotPresent
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+
+  # No `postgres` superuser password and no superuser login over the network: EMS tooling uses
+  # the per-service roles below, and the operator administers through its own local socket.
+  enableSuperuserAccess: false
+
+  bootstrap:
+    initdb:
+      # CloudNativePG always creates one application database at bootstrap. EMS does not use it;
+      # its owner is disabled in `managed.roles`. Service databases are Database resources.
+      database: ems_platform
+      owner: ems_platform
+      dataChecksums: true
+      encoding: UTF8
+      localeCollate: C.UTF-8
+      localeCType: C.UTF-8
+
+  certificates:
+    # Server certificate from the environment's cert-manager CA (tls.yaml), so applications can
+    # verify the host name (sslmode=verify-full) against a CA that outlives server rotations.
+    serverTLSSecret: ems-postgres-server-tls
+    serverCASecret: ems-postgres-server-tls
+    # Replication between instances authenticates with a client certificate from the same CA.
+    replicationTLSSecret: ems-postgres-replication-tls
+    clientCASecret: ems-postgres-replication-tls
+
+  postgresql:
+    parameters:
+      max_connections: "500"
+      password_encryption: scram-sha-256
+      ssl_min_protocol_version: TLSv1.3
+      log_min_duration_statement: "1000"
+      log_lock_waits: "on"
+      log_temp_files: "0"
+      idle_in_transaction_session_timeout: "300s"
+      # Bounds how long a crashed or blocked Flyway session can hold its advisory lock.
+      tcp_keepalives_idle: "60"
+    # Checked top to bottom, before CloudNativePG's default rules. A service login may reach only
+    # its own database (any environment suffix) over TLS; every other database is rejected for
+    # every member of ems_services, whatever privileges a mistake might grant later.
+    pg_hba:
+      - hostssl /^identity_db(_[a-z]+)?$ identity_app,identity_migrator all scram-sha-256
+      - hostssl /^employee_db(_[a-z]+)?$ employee_app,employee_migrator all scram-sha-256
+      - hostssl /^org_db(_[a-z]+)?$ org_app,org_migrator all scram-sha-256
+      - hostssl /^leave_db(_[a-z]+)?$ leave_app,leave_migrator all scram-sha-256
+      - hostssl /^timesheet_db(_[a-z]+)?$ timesheet_app,timesheet_migrator all scram-sha-256
+      - hostssl /^claim_db(_[a-z]+)?$ claim_app,claim_migrator all scram-sha-256
+      - hostssl /^recruitment_db(_[a-z]+)?$ recruitment_app,recruitment_migrator all scram-sha-256
+      - hostssl /^engagement_db(_[a-z]+)?$ engagement_app,engagement_migrator all scram-sha-256
+      - hostssl /^document_db(_[a-z]+)?$ document_app,document_migrator all scram-sha-256
+      - hostssl /^notification_db(_[a-z]+)?$ notification_app,notification_migrator all scram-sha-256
+      - host all +ems_services all reject
+
+  managed:
+    roles:
+      - name: ems_services
+        ensure: present
+        login: false
+        comment: Group of every EMS service login; pg_hba rejects it outside its own database.
+      - name: ems_platform
+        ensure: present
+        login: false
+        comment: Owner of the unused bootstrap database; cannot log in.
+      - name: identity_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-identity-migrator
+        comment: Owns identity_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: identity_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-identity-app
+        comment: identity-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: employee_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-employee-migrator
+        comment: Owns employee_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: employee_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-employee-app
+        comment: employee-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: org_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-org-migrator
+        comment: Owns org_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: org_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-org-app
+        comment: org-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: leave_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-leave-migrator
+        comment: Owns leave_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: leave_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-leave-app
+        comment: leave-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: timesheet_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-timesheet-migrator
+        comment: Owns timesheet_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: timesheet_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-timesheet-app
+        comment: timesheet-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: claim_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-claim-migrator
+        comment: Owns claim_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: claim_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-claim-app
+        comment: claim-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: recruitment_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-recruitment-migrator
+        comment: Owns recruitment_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: recruitment_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-recruitment-app
+        comment: recruitment-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: engagement_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-engagement-migrator
+        comment: Owns engagement_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: engagement_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-engagement-app
+        comment: engagement-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: document_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-document-migrator
+        comment: Owns document_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: document_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-document-app
+        comment: document-service at runtime; data access only (no DDL, no CREATEDB).
+      - name: notification_migrator
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 5
+        passwordSecret:
+          name: ems-notification-migrator
+        comment: Owns notification_db; runs its Flyway migrations from the pre-rollout Job only.
+      - name: notification_app
+        ensure: present
+        login: true
+        inRoles: [ems_services]
+        connectionLimit: 40
+        passwordSecret:
+          name: ems-notification-app
+        comment: notification-service at runtime; data access only (no DDL, no CREATEDB).
+
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+  # Continuous WAL archiving and base backups through the Barman Cloud plugin (backup.yaml).
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: ems-postgres-backup
+
+  # Port 9187; scraped from the monitoring namespace (network-policies.yaml).
+  monitoring:
+    enablePodMonitor: false

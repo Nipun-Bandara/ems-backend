@@ -1,0 +1,6 @@
+# Disposable cluster for verify.sh. kindnet (kind >= 0.24) enforces NetworkPolicy, egress included.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ems-postgres
+nodes:
+  - role: control-plane

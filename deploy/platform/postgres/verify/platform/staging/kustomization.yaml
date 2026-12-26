@@ -1,0 +1,53 @@
+# Test-only layer over the committed staging PostgreSQL overlay for verify.sh: laptop-sized
+# volumes and memory, backups to the throwaway MinIO in ems-test-deps, and this kind cluster's
+# API server address (generated into .work/). Instances, roles, databases, pg_hba, TLS, backup
+# schedule and every other policy are the staging overlay as committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-staging-postgres
+resources:
+  - ../../../cluster/overlays/staging
+patches:
+  - path: .work/kubernetes-api.yaml
+  - target:
+      kind: Cluster
+      name: ems-postgres
+    patch: |-
+      - op: replace
+        path: /spec/storage/size
+        value: 1Gi
+      - op: replace
+        path: /spec/resources
+        value:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+      - op: replace
+        path: /spec/postgresql/parameters/shared_buffers
+        value: 64MB
+  - target:
+      kind: ObjectStore
+      name: ems-postgres-backup
+    patch: |-
+      - op: replace
+        path: /spec/configuration/endpointURL
+        value: http://minio.ems-test-deps.svc.cluster.local:9000
+  - target:
+      kind: NetworkPolicy
+      name: egress-backup-object-store
+    patch: |-
+      - op: replace
+        path: /spec/egress/0
+        value:
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ems-test-deps
+              podSelector:
+                matchLabels:
+                  app: minio
+          ports:
+            - protocol: TCP
+              port: 9000

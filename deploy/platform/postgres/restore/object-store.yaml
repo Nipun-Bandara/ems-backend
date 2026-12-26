@@ -1,0 +1,21 @@
+# Points at the source environment's backups. Read-only use: the restore cluster below has no
+# WAL archiver, so nothing is ever written here.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: ems-postgres-backup
+spec:
+  configuration:
+    # RESTORE: the source environment's destinationPath and endpointURL
+    # (deploy/platform/postgres/cluster/overlays/<environment>/kustomization.yaml).
+    destinationPath: s3://ems-postgres-backups/ENVIRONMENT
+    endpointURL: https://backup.ENVIRONMENT.ems.example.invalid
+    s3Credentials:
+      accessKeyId:
+        name: ems-postgres-backup-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: ems-postgres-backup-s3
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip

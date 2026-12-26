@@ -1,0 +1,78 @@
+# Environment-local CA for PostgreSQL server certificates (cert-manager, installed by
+# operator/install.sh). The CA lives ten years; server certificates rotate every 90 days and
+# CloudNativePG reloads them without a restart. Applications trust only the CA
+# (deploy/database/provision.sh copies its public certificate to the application namespace).
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ems-postgres-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ems-postgres-ca
+spec:
+  isCA: true
+  commonName: ems-postgres-ca
+  secretName: ems-postgres-ca
+  duration: 87600h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: Issuer
+    name: ems-postgres-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ems-postgres-ca
+spec:
+  ca:
+    secretName: ems-postgres-ca
+---
+# dnsNames are set per environment (overlay), since they include the namespace.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ems-postgres-server
+spec:
+  secretName: ems-postgres-server-tls
+  commonName: ems-postgres-rw
+  dnsNames:
+    - ems-postgres-rw
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - server auth
+  issuerRef:
+    kind: Issuer
+    name: ems-postgres-ca
+---
+# Client certificate for streaming replication (user streaming_replica), from the same CA.
+# Supplying it means the operator never needs the CA's private key: it only verifies.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ems-postgres-replication
+spec:
+  secretName: ems-postgres-replication-tls
+  commonName: streaming_replica
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - client auth
+  issuerRef:
+    kind: Issuer
+    name: ems-postgres-ca

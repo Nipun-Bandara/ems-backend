@@ -1,0 +1,70 @@
+# Database names for development: the services' existing names plus EMS_DB_SUFFIX=_dev (deploy/k8s/overlays/development/runtime.env).
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: identity-db
+spec:
+  name: identity_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: employee-db
+spec:
+  name: employee_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: org-db
+spec:
+  name: org_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: leave-db
+spec:
+  name: leave_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: timesheet-db
+spec:
+  name: timesheet_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: claim-db
+spec:
+  name: claim_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: recruitment-db
+spec:
+  name: recruitment_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: engagement-db
+spec:
+  name: engagement_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: document-db
+spec:
+  name: document_db_dev
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: notification-db
+spec:
+  name: notification_db_dev

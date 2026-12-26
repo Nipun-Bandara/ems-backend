@@ -1,0 +1,53 @@
+# Test-only layer over the restore template (deploy/platform/postgres/restore) for verify.sh:
+# the staging backups in the throwaway MinIO, a target time chosen by the run (.work/), and
+# this kind cluster's API server address.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-postgres-restore
+resources:
+  - ../../restore
+patches:
+  - path: .work/kubernetes-api.yaml
+  - path: .work/recovery-target.yaml
+  - target:
+      kind: Cluster
+      name: ems-postgres-restore
+    patch: |-
+      - op: replace
+        path: /spec/storage/size
+        value: 1Gi
+      - op: replace
+        path: /spec/resources
+        value:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+  - target:
+      kind: ObjectStore
+      name: ems-postgres-backup
+    patch: |-
+      - op: replace
+        path: /spec/configuration/destinationPath
+        value: s3://ems-postgres-backups/staging
+      - op: replace
+        path: /spec/configuration/endpointURL
+        value: http://minio.ems-test-deps.svc.cluster.local:9000
+  - target:
+      kind: NetworkPolicy
+      name: egress-backup-object-store
+    patch: |-
+      - op: replace
+        path: /spec/egress/0
+        value:
+          to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ems-test-deps
+              podSelector:
+                matchLabels:
+                  app: minio
+          ports:
+            - protocol: TCP
+              port: 9000

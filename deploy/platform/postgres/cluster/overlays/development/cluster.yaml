@@ -1,0 +1,19 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ems-postgres
+spec:
+  # One instance: development has no high availability. A node or volume loss means restoring
+  # from the object store (minutes of downtime, data back to the last archived WAL segment).
+  instances: 1
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
