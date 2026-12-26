@@ -13,7 +13,6 @@ import com.ems.identity_service.dto.response.PasswordResetResponse;
 import com.ems.identity_service.dto.response.TokenValidationResponse;
 import com.ems.identity_service.dto.response.VerificationResponse;
 import com.ems.identity_service.entity.PasswordResetToken;
-import com.ems.identity_service.entity.RoleEntity;
 import com.ems.identity_service.entity.UserEntity;
 import com.ems.identity_service.entity.UserRoles;
 import com.ems.identity_service.entity.VerificationToken;
@@ -29,7 +28,6 @@ import com.ems.identity_service.exception.InvalidVerificationTokenException;
 import com.ems.identity_service.exception.ResendTooSoonException;
 import com.ems.identity_service.exception.TokenReuseException;
 import com.ems.identity_service.repository.PasswordResetTokenRepository;
-import com.ems.identity_service.repository.RoleRepository;
 import com.ems.identity_service.repository.UserRepository;
 import com.ems.identity_service.repository.UserRolesRepository;
 import com.ems.identity_service.repository.VerificationTokenRepository;
@@ -83,7 +81,6 @@ public class AuthServiceImpl implements AuthService {
     private static final long MAX_RESETS_PER_WINDOW = 3;
 
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
     private final UserRolesRepository userRolesRepository;
     private final VerificationTokenRepository verificationTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -95,6 +92,11 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse register(RegisterRequest request) {
+        // Registration is unauthenticated, so it never grants roles; the request DTO rejects
+        // them too, and this guards any caller that skips bean validation.
+        if (request.getRoles() != null && !request.getRoles().isEmpty()) {
+            throw new IllegalArgumentException("Roles cannot be chosen at registration; an administrator assigns them");
+        }
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new IllegalArgumentException("Email already in use");
         }
@@ -109,25 +111,6 @@ public class AuthServiceImpl implements AuthService {
                 .build();
 
         UserEntity savedUser = userRepository.save(user);
-
-        // Assign roles if provided
-        if (request.getRoles() != null && !request.getRoles().isEmpty()) {
-            List<UserRoles> userRoles = request.getRoles().stream()
-                    .map(roleName -> {
-                        RoleEntity role = roleRepository
-                                .findByRoleName(roleName)
-                                .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleName));
-                        return UserRoles.builder()
-                                .user(savedUser)
-                                .role(role)
-                                .assignedAt(LocalDateTime.now())
-                                .build();
-                    })
-                    .collect(Collectors.toList());
-
-            userRolesRepository.saveAll(userRoles);
-            savedUser.setUserRoles(userRoles);
-        }
 
         // Both the token row and the event are written inside this method's transaction on
         // purpose: they are committed with the user or not at all, so the broker being down
@@ -144,12 +127,8 @@ public class AuthServiceImpl implements AuthService {
                 .username(savedUser.getUsername())
                 .departmentId(savedUser.getDepartmentId())
                 .departmentName(savedUser.getDepartmentName())
-                .roles(
-                        savedUser.getUserRoles() != null
-                                ? savedUser.getUserRoles().stream()
-                                        .map(ur -> ur.getRole().getRoleName())
-                                        .collect(Collectors.toList())
-                                : List.of())
+                // A new account has no roles until an administrator assigns them.
+                .roles(List.of())
                 .isBanned(savedUser.getIsBanned())
                 .emailVerified(false)
                 .build();
