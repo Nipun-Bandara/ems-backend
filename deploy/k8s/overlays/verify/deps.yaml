@@ -1,0 +1,266 @@
+# Test dependencies for verify.sh. PostgreSQL, RabbitMQ and MailHog are SHARED by both test
+# environments on purpose: isolation must come from per-environment databases, vhosts and
+# logins, not from separate servers. Redis and object storage are per environment, because the
+# services' Redis keys and bucket names are fixed (docs/deployment.md). Credentials come from
+# Secret test-deps, generated per run.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ems-test-deps
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          args: ["-c", "fsync=off", "-c", "max_connections=300"]
+          env:
+            - {name: POSTGRES_USER, value: admin}
+            - {name: POSTGRES_DB, value: admin}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: admin-password}
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec: {command: ["pg_isready", "-h", "127.0.0.1", "-U", "admin", "-d", "admin"]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ems-test-deps
+spec:
+  selector: {app: postgres}
+  ports:
+    - name: p5432
+      port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq}
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management
+          env:
+            - {name: RABBITMQ_DEFAULT_USER, value: admin}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: admin-password}
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          readinessProbe:
+            exec: {command: ["rabbitmq-diagnostics", "-q", "ping"]}
+            periodSeconds: 5
+            timeoutSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: ems-test-deps
+spec:
+  selector: {app: rabbitmq}
+  ports:
+    - name: p5672
+      port: 5672
+    - name: p15672
+      port: 15672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailhog
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: mailhog}
+  template:
+    metadata:
+      labels: {app: mailhog}
+    spec:
+      containers:
+        - name: mailhog
+          image: mailhog/mailhog:v1.0.1
+          ports:
+            - containerPort: 1025
+            - containerPort: 8025
+          readinessProbe:
+            tcpSocket: {port: 8025}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailhog
+  namespace: ems-test-deps
+spec:
+  selector: {app: mailhog}
+  ports:
+    - name: p1025
+      port: 1025
+    - name: p8025
+      port: 8025
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-development
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: redis-development}
+  template:
+    metadata:
+      labels: {app: redis-development}
+    spec:
+      containers:
+        - name: redis-development
+          image: redis:7-alpine
+          args: ["redis-server", "--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-development
+  namespace: ems-test-deps
+spec:
+  selector: {app: redis-development}
+  ports:
+    - name: p6379
+      port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio-development
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: minio-development}
+  template:
+    metadata:
+      labels: {app: minio-development}
+    spec:
+      containers:
+        - name: minio-development
+          image: dappros/minio:RELEASE.2025-09-07T16-13-09Z@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+          args: ["server", "/data"]
+          env:
+            - {name: MINIO_ROOT_USER, value: ems_development}
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: development-storage-password}
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            httpGet: {path: /minio/health/ready, port: 9000}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio-development
+  namespace: ems-test-deps
+spec:
+  selector: {app: minio-development}
+  ports:
+    - name: p9000
+      port: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-staging
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: redis-staging}
+  template:
+    metadata:
+      labels: {app: redis-staging}
+    spec:
+      containers:
+        - name: redis-staging
+          image: redis:7-alpine
+          args: ["redis-server", "--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-staging
+  namespace: ems-test-deps
+spec:
+  selector: {app: redis-staging}
+  ports:
+    - name: p6379
+      port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio-staging
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: minio-staging}
+  template:
+    metadata:
+      labels: {app: minio-staging}
+    spec:
+      containers:
+        - name: minio-staging
+          image: dappros/minio:RELEASE.2025-09-07T16-13-09Z@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+          args: ["server", "/data"]
+          env:
+            - {name: MINIO_ROOT_USER, value: ems_staging}
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: staging-storage-password}
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            httpGet: {path: /minio/health/ready, port: 9000}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio-staging
+  namespace: ems-test-deps
+spec:
+  selector: {app: minio-staging}
+  ports:
+    - name: p9000
+      port: 9000

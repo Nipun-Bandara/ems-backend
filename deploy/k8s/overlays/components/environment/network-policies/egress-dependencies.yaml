@@ -1,0 +1,106 @@
+# One policy per external dependency, selecting exactly the services that use it. The `to`
+# blocks here are documentation-range placeholders (192.0.2.0/24, RFC 5737) that reach nothing:
+# every environment overlay replaces them with its private endpoints (patches/egress-*.yaml),
+# and deploy/k8s/overlays/validate.py refuses a deployable render that still contains one.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: domain-service
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# Every domain service publishes or consumes events; the gateway does not (messaging disabled).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-rabbitmq
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: domain-service
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.11/32
+      ports:
+        - protocol: TCP
+          port: 5672
+        - protocol: TCP
+          port: 5671
+---
+# Gateway rate limiting and identity-service refresh tokens.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-redis
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: ["api-gateway", "identity-service"]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.12/32
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+# Object storage: the services that sign URLs and bootstrap buckets (docs/file-storage.md).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-storage
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: ["employee-service", "claim-service", "recruitment-service", "document-service"]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.13/32
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 9000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-smtp
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: notification-service
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.14/32
+      ports:
+        - protocol: TCP
+          port: 587
+        - protocol: TCP
+          port: 1025

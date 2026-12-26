@@ -1,0 +1,172 @@
+# Test-only layer over the real staging overlay for verify.sh: local images, the throwaway
+# dependencies in ems-test-deps, per-run Secrets from .work/, a test host and a smaller footprint.
+# Everything else (namespace, policies, quotas, routes, config) is the staging overlay as committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-staging
+resources:
+  - ../../staging
+
+configMapGenerator:
+  - name: ems-endpoints
+    behavior: merge
+    envs:
+      - endpoints.env
+  - name: ems-runtime
+    behavior: merge
+    literals:
+      # Laptop-sized JVMs; production keeps the image default.
+      - JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp
+
+# Re-derive hosts and origins from this layer's PUBLIC_HOST.
+replacements:
+  - path: replacements.yaml
+
+secretGenerator:
+  # Fixed name: Gateway certificateRefs are not rewritten by Kustomize's name-hash suffixing,
+  # and real environments provide exactly "ems-tls".
+  - name: ems-tls
+    type: kubernetes.io/tls
+    options:
+      disableNameSuffixHash: true
+    files:
+      - tls.crt=.work/tls.crt
+      - tls.key=.work/tls.key
+  - name: identity-jwt
+    files:
+      - jwt-private.pem=.work/jwt-private.pem
+      - jwt-public.pem=.work/jwt-public.pem
+  - name: ems-rabbitmq
+    envs: [.work/rabbitmq.env]
+  - name: ems-storage
+    envs: [.work/storage.env]
+  - name: identity-service-db
+    envs: [.work/db.env]
+  - name: notification-service-db
+    envs: [.work/db.env]
+
+replicas:
+  - name: api-gateway
+    count: 1
+  - name: identity-service
+    count: 1
+  - name: notification-service
+    count: 1
+  - name: employee-service
+    count: 0
+  - name: org-service
+    count: 0
+  - name: leave-service
+    count: 0
+  - name: timesheet-service
+    count: 0
+  - name: claim-service
+    count: 0
+  - name: recruitment-service
+    count: 0
+  - name: engagement-service
+    count: 0
+  - name: document-service
+    count: 0
+  - name: ems-frontend
+    count: 1
+
+images:
+  - name: registry.example.invalid/ems/api-gateway
+    newName: ems/api-gateway
+  - name: registry.example.invalid/ems/identity-service
+    newName: ems/identity-service
+  - name: registry.example.invalid/ems/notification-service
+    newName: ems/notification-service
+  - name: registry.example.invalid/ems/employee-service
+    newName: ems/employee-service
+  - name: registry.example.invalid/ems/org-service
+    newName: ems/org-service
+  - name: registry.example.invalid/ems/leave-service
+    newName: ems/leave-service
+  - name: registry.example.invalid/ems/timesheet-service
+    newName: ems/timesheet-service
+  - name: registry.example.invalid/ems/claim-service
+    newName: ems/claim-service
+  - name: registry.example.invalid/ems/recruitment-service
+    newName: ems/recruitment-service
+  - name: registry.example.invalid/ems/engagement-service
+    newName: ems/engagement-service
+  - name: registry.example.invalid/ems/document-service
+    newName: ems/document-service
+  - name: registry.example.invalid/ems/ems-frontend
+    newName: ems/ems-frontend
+
+patches:
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component in (gateway,domain-service)
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
+  - target:
+      kind: NetworkPolicy
+      name: egress-postgres
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: postgres
+  - target:
+      kind: NetworkPolicy
+      name: egress-rabbitmq
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: rabbitmq
+  - target:
+      kind: NetworkPolicy
+      name: egress-redis
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: redis-staging
+  - target:
+      kind: NetworkPolicy
+      name: egress-storage
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: minio-staging
+  - target:
+      kind: NetworkPolicy
+      name: egress-smtp
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: mailhog

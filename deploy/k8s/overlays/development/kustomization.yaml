@@ -1,0 +1,146 @@
+# development overlay (docs/deployment.md). Promotion contract: CD changes only the `images:`
+# block below; everything else is reviewed configuration.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-development
+
+resources:
+  - namespace.yaml
+  - quota.yaml
+  - ../../base
+
+components:
+  - ../components/environment
+
+labels:
+  - pairs:
+      ems.io/environment: development
+    includeSelectors: false
+    includeTemplates: true
+
+configMapGenerator:
+  - name: ems-endpoints
+    behavior: merge
+    envs:
+      - environment.env
+  - name: ems-runtime
+    behavior: merge
+    envs:
+      - runtime.env
+
+# Derives every host-dependent value from PUBLIC_HOST. Kept here, not in the component, because
+# it must run after this overlay's configMapGenerator has merged environment.env.
+replacements:
+  - path: replacements.yaml
+
+
+patches:
+  # Where this environment's private dependencies live. Placeholders (RFC 5737) until the
+  # infrastructure cards record the real CIDRs; one /32 or private subnet per dependency.
+  - target:
+      kind: NetworkPolicy
+      name: egress-postgres
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock:
+              cidr: 192.0.2.10/32
+  - target:
+      kind: NetworkPolicy
+      name: egress-rabbitmq
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock:
+              cidr: 192.0.2.11/32
+  - target:
+      kind: NetworkPolicy
+      name: egress-redis
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock:
+              cidr: 192.0.2.12/32
+  - target:
+      kind: NetworkPolicy
+      name: egress-storage
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock:
+              cidr: 192.0.2.13/32
+  - target:
+      kind: NetworkPolicy
+      name: egress-smtp
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock:
+              cidr: 192.0.2.14/32
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component in (gateway,domain-service)
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            cpu: "1"
+            memory: 768Mi
+  - target:
+      kind: Deployment
+      name: ems-frontend
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 50m
+            memory: 192Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+  - target:
+      kind: HTTPRoute
+      name: ems-frontend
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/filters/0/responseHeaderModifier/set/0/value
+        value: "max-age=86400"
+
+# Image references. Every entry must be a digest before this overlay is deployable
+# (validate.py --deployable). Written by CD with
+#   kustomize edit set image ems/<app>=<registry>/ems/<app>@sha256:<digest>
+images:
+  - name: ems/api-gateway
+    newName: registry.example.invalid/ems/api-gateway
+  - name: ems/identity-service
+    newName: registry.example.invalid/ems/identity-service
+  - name: ems/employee-service
+    newName: registry.example.invalid/ems/employee-service
+  - name: ems/org-service
+    newName: registry.example.invalid/ems/org-service
+  - name: ems/leave-service
+    newName: registry.example.invalid/ems/leave-service
+  - name: ems/timesheet-service
+    newName: registry.example.invalid/ems/timesheet-service
+  - name: ems/claim-service
+    newName: registry.example.invalid/ems/claim-service
+  - name: ems/recruitment-service
+    newName: registry.example.invalid/ems/recruitment-service
+  - name: ems/engagement-service
+    newName: registry.example.invalid/ems/engagement-service
+  - name: ems/document-service
+    newName: registry.example.invalid/ems/document-service
+  - name: ems/notification-service
+    newName: registry.example.invalid/ems/notification-service
+  - name: ems/ems-frontend
+    newName: registry.example.invalid/ems/ems-frontend

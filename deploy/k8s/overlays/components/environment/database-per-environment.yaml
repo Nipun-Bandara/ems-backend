@@ -1,0 +1,134 @@
+# Each environment uses its own database names (<service>_db<EMS_DB_SUFFIX>), so two
+# environments pointed at the same PostgreSQL server never open each other's schema even if a
+# credential were mixed up; separate logins per environment do the rest (docs/deployment.md).
+# Strategic merge on the env list replaces only DB_URL; Spring resolves the placeholders.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: identity-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/identity_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: employee-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: employee-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/employee_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: org-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: org-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/org_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leave-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: leave-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/leave_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: timesheet-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: timesheet-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/timesheet_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claim-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: claim-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/claim_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recruitment-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: recruitment-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/recruitment_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: engagement-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: engagement-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/engagement_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: document-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: document-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/document_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: notification-service
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/notification_db${EMS_DB_SUFFIX}?sslmode=${POSTGRES_SSLMODE}"
