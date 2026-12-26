@@ -1,0 +1,10 @@
+# A new staging release whose identity-service image carries a migration that fails half-way
+# (built by verify.sh from the current image plus V9__release_with_broken_migration.sql).
+# Everything else is identical to ../staging.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../staging
+images:
+  - name: ems/identity-service
+    newTag: broken-migration

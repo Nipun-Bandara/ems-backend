@@ -1,0 +1,324 @@
+# One database per service, owned by that service's migrator role. Names are the services'
+# existing database names; each environment overlay appends its EMS_DB_SUFFIX (_dev, _staging,
+# _prod) so a misrouted connection can never land in another environment's data.
+# Table and sequence privileges for the *_app role are granted by the migration Job after each
+# migration (deploy/database/flyway-callbacks/afterMigrate.sql).
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: identity-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: identity_db
+  owner: identity_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: identity_app
+  schemas:
+    - name: public
+      owner: identity_migrator
+      permissions:
+        usage:
+          - name: identity_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: employee-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: employee_db
+  owner: employee_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: employee_app
+  schemas:
+    - name: public
+      owner: employee_migrator
+      permissions:
+        usage:
+          - name: employee_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: org-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: org_db
+  owner: org_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: org_app
+  schemas:
+    - name: public
+      owner: org_migrator
+      permissions:
+        usage:
+          - name: org_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: leave-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: leave_db
+  owner: leave_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: leave_app
+  schemas:
+    - name: public
+      owner: leave_migrator
+      permissions:
+        usage:
+          - name: leave_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: timesheet-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: timesheet_db
+  owner: timesheet_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: timesheet_app
+  schemas:
+    - name: public
+      owner: timesheet_migrator
+      permissions:
+        usage:
+          - name: timesheet_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: claim-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: claim_db
+  owner: claim_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: claim_app
+  schemas:
+    - name: public
+      owner: claim_migrator
+      permissions:
+        usage:
+          - name: claim_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: recruitment-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: recruitment_db
+  owner: recruitment_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: recruitment_app
+  schemas:
+    - name: public
+      owner: recruitment_migrator
+      permissions:
+        usage:
+          - name: recruitment_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: engagement-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: engagement_db
+  owner: engagement_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: engagement_app
+  schemas:
+    - name: public
+      owner: engagement_migrator
+      permissions:
+        usage:
+          - name: engagement_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: document-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: document_db
+  owner: document_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: document_app
+  schemas:
+    - name: public
+      owner: document_migrator
+      permissions:
+        usage:
+          - name: document_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: notification-db
+spec:
+  cluster:
+    name: ems-postgres
+  name: notification_db
+  owner: notification_migrator
+  ensure: present
+  # Deleting this resource never drops the database.
+  databaseReclaimPolicy: retain
+  permissions:
+    # PostgreSQL grants CONNECT and TEMPORARY to PUBLIC on every new database; only this
+    # service's own logins may connect.
+    all:
+      - name: public
+        type: revoke
+    connect:
+      - name: notification_app
+  schemas:
+    - name: public
+      owner: notification_migrator
+      permissions:
+        usage:
+          - name: notification_app
+          - name: public
+            type: revoke
+        create:
+          - name: public
+            type: revoke

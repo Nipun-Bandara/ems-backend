@@ -1,0 +1,42 @@
+# Base backups and continuous WAL archiving to the environment's object store through the
+# Barman Cloud plugin. The endpoint, bucket path and retention are set per environment; the
+# access key is never in the repository: the platform creates Secret ems-postgres-backup-s3
+# (keys ACCESS_KEY_ID, ACCESS_SECRET_KEY) before the cluster (docs/postgres.md#backups).
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: ems-postgres-backup
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://ems-postgres-backups/ENVIRONMENT
+    endpointURL: https://backup.ENVIRONMENT.ems.example.invalid
+    s3Credentials:
+      accessKeyId:
+        name: ems-postgres-backup-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: ems-postgres-backup-s3
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+      maxParallel: 4
+    data:
+      compression: gzip
+      jobs: 2
+---
+# Daily base backup at 01:00 UTC (six-field cron: seconds first), plus one immediately after the
+# cluster is created so point-in-time recovery is possible from the first day.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: ems-postgres-daily
+spec:
+  schedule: "0 0 1 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: ems-postgres
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

@@ -1,0 +1,38 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ems-postgres-restore
+spec:
+  instances: 1
+  # Same major version as the source (cluster/base/cluster.yaml).
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-minimal-trixie@sha256:cc034525dd9b064022fdd72fb3653167fcd396e1bcfa0aea5f6185e1ac374b52
+  imagePullPolicy: IfNotPresent
+  enableSuperuserAccess: false
+  storage:
+    # RESTORE: at least the source's data size.
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  postgresql:
+    parameters:
+      max_connections: "100"
+  bootstrap:
+    recovery:
+      source: origin
+      recoveryTarget:
+        # RESTORE: the point to recover to (RFC 3339, UTC), at or after the end of the base backup
+        # chosen. Omit recoveryTarget to replay every archived WAL segment.
+        targetTime: "2000-01-01T00:00:00Z"
+  externalClusters:
+    - name: origin
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: ems-postgres-backup
+          # The source cluster's name: backups are stored under it.
+          serverName: ems-postgres
+  # Deliberately no `plugins:` entry: a restore never archives WAL.

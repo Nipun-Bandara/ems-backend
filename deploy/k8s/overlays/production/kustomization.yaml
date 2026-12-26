@@ -12,6 +12,7 @@ resources:
 
 components:
   - ../components/environment
+  - ../components/postgres
 
 labels:
   - pairs:
@@ -70,8 +71,13 @@ patches:
       - op: replace
         path: /spec/egress/0/to
         value:
-          - ipBlock:
-              cidr: 203.0.113.10/32
+          # This environment's CloudNativePG cluster (deploy/platform/postgres).
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-production-postgres
+            podSelector:
+              matchLabels:
+                cnpg.io/cluster: ems-postgres
   - target:
       kind: NetworkPolicy
       name: egress-rabbitmq

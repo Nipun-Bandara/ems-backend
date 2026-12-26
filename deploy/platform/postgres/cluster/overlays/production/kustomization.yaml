@@ -1,0 +1,76 @@
+# PostgreSQL for production (docs/postgres.md). Apply after operator/install.sh and after the
+# platform has created the credentials Secrets (deploy/database/provision.sh):
+#   kubectl apply -k deploy/platform/postgres/cluster/overlays/production
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-production-postgres
+
+resources:
+  - namespace.yaml
+  - quota.yaml
+  - ../../base
+
+labels:
+  - pairs:
+      ems.io/environment: production
+    includeSelectors: false
+    includeTemplates: false
+
+patches:
+  - path: cluster.yaml
+  - path: database-names.yaml
+  - target:
+      kind: ObjectStore
+      name: ems-postgres-backup
+    patch: |-
+      - op: replace
+        path: /spec/retentionPolicy
+        value: 30d
+      - op: replace
+        path: /spec/configuration/destinationPath
+        value: s3://ems-postgres-backups/production
+      - op: replace
+        path: /spec/configuration/endpointURL
+        value: https://backup.prod.ems.example.invalid
+  - target:
+      kind: Certificate
+      name: ems-postgres-server
+    patch: |-
+      - op: replace
+        path: /spec/dnsNames
+        value:
+          - ems-postgres-rw
+          - ems-postgres-rw.ems-production-postgres
+          - ems-postgres-rw.ems-production-postgres.svc
+          - ems-postgres-rw.ems-production-postgres.svc.cluster.local
+          - ems-postgres-ro
+          - ems-postgres-ro.ems-production-postgres
+          - ems-postgres-ro.ems-production-postgres.svc
+          - ems-postgres-ro.ems-production-postgres.svc.cluster.local
+          - ems-postgres-r
+          - ems-postgres-r.ems-production-postgres
+          - ems-postgres-r.ems-production-postgres.svc
+          - ems-postgres-r.ems-production-postgres.svc.cluster.local
+  - target:
+      kind: NetworkPolicy
+      name: postgres-from-applications
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ems-production
+  # Private addresses (RFC 5737 placeholders until the infrastructure is recorded): the
+  # Kubernetes API server endpoint and the backup object store.
+  - target:
+      kind: NetworkPolicy
+      name: egress-kubernetes-api
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to/0/ipBlock/cidr
+        value: 203.0.113.20/32
+  - target:
+      kind: NetworkPolicy
+      name: egress-backup-object-store
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to/0/ipBlock/cidr
+        value: 203.0.113.21/32

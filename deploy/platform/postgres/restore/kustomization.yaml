@@ -1,0 +1,25 @@
+# Isolated point-in-time restore of one environment's PostgreSQL backups (docs/postgres.md#restore).
+# Builds a separate, single-instance cluster in its own namespace from the base backups and WAL
+# archive: nothing can connect to it except an operator's `kubectl exec`, it never archives
+# WAL (so it cannot overwrite the source's backups), and the source cluster is not touched.
+#
+# Copy this directory (or layer an overlay on it) per restore, set the four values marked
+# RESTORE: below, create Secret ems-postgres-backup-s3 (a read-only key, if the object store
+# supports one) in the restore namespace, then `kubectl apply -k`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# RESTORE: one namespace per restore exercise or incident.
+namespace: ems-postgres-restore
+
+resources:
+  - namespace.yaml
+  - object-store.yaml
+  - cluster.yaml
+  - network-policies.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ems
+      ems.io/purpose: restore
+    includeSelectors: false
+    includeTemplates: false

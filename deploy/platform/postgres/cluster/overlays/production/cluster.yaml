@@ -1,0 +1,32 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ems-postgres
+spec:
+  # Primary plus two standbys, one of which must confirm every commit (quorum, any 1): a primary
+  # failure loses no committed transaction. Instances must land on different nodes; with only two
+  # healthy instances left writes continue, with one left they block until a standby is back
+  # (dataDurability: required). See docs/postgres.md#availability.
+  instances: 3
+  storage:
+    size: 100Gi
+  walStorage:
+    size: 50Gi
+  resources:
+    requests:
+      cpu: "2"
+      memory: 4Gi
+    limits:
+      memory: 4Gi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+  postgresql:
+    parameters:
+      shared_buffers: 1GB
+      effective_cache_size: 3GB
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required

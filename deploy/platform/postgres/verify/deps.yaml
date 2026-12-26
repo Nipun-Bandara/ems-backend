@@ -1,0 +1,115 @@
+# Throwaway stand-ins for verify.sh only: an S3-compatible object store for PostgreSQL backups,
+# and the broker and cache the two test services need to become ready. Never used by a real
+# environment; credentials come from the per-run Secret test-deps (.work/deps.env).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ems-test-deps
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: minio}
+  template:
+    metadata:
+      labels: {app: minio}
+    spec:
+      containers:
+        - name: minio
+          image: dappros/minio:RELEASE.2025-09-07T16-13-09Z@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+          args: ["server", "/data"]
+          env:
+            - {name: MINIO_ROOT_USER, value: backup_admin}
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: minio-password}
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            httpGet: {path: /minio/health/ready, port: 9000}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: ems-test-deps
+spec:
+  selector: {app: minio}
+  ports:
+    - name: p9000
+      port: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq}
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management
+          env:
+            - {name: RABBITMQ_DEFAULT_USER, value: admin}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: rabbitmq-password}
+          ports:
+            - containerPort: 5672
+          readinessProbe:
+            exec: {command: ["rabbitmq-diagnostics", "-q", "ping"]}
+            periodSeconds: 5
+            timeoutSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: ems-test-deps
+spec:
+  selector: {app: rabbitmq}
+  ports:
+    - name: p5672
+      port: 5672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: ems-test-deps
+spec:
+  selector: {app: redis}
+  ports:
+    - name: p6379
+      port: 6379

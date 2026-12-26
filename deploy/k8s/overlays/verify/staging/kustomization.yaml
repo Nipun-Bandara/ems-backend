@@ -17,6 +17,9 @@ configMapGenerator:
     literals:
       # Laptop-sized JVMs; production keeps the image default.
       - JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp
+      # This harness keeps its throwaway shared PostgreSQL (one owner login per environment), so
+      # services migrate at startup here; real environments migrate in deploy/database/migrate.sh.
+      - SPRING_FLYWAY_ENABLED=true
 
 # Re-derive hosts and origins from this layer's PUBLIC_HOST.
 replacements:

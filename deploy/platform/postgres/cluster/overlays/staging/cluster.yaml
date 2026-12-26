@@ -1,0 +1,24 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ems-postgres
+spec:
+  # Primary plus one asynchronous standby: automatic failover in tens of seconds, but a crash of
+  # the primary can lose the last transactions not yet streamed (RPO > 0). Spread across nodes
+  # when the cluster has them.
+  instances: 2
+  storage:
+    size: 20Gi
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+  postgresql:
+    parameters:
+      shared_buffers: 256MB

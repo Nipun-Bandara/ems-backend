@@ -1,0 +1,177 @@
+# Default deny in the database namespace, then exactly the flows CloudNativePG and EMS need.
+# Environment overlays fill in the application namespace and the private addresses of the
+# Kubernetes API server and the backup object store (RFC 5737 placeholders until then).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# PostgreSQL clients: this environment's domain services and its pre-rollout migration Jobs.
+# Nothing else, in any namespace, can open a connection.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-applications
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: ems-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: APPLICATION_NAMESPACE
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: ["domain-service", "database-migration"]
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# Streaming replication, pg_rewind and replica cloning between this cluster's own pods
+# (instances and the operator's join/initdb Jobs), plus the instance manager status port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-cluster-internal
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: ems-postgres
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: ems-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: ems-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+---
+# The operator polls each instance's status endpoint to elect and promote primaries.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-operator
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: ems-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-metrics
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: ems-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              ems.io/monitoring: "true"
+      ports:
+        - protocol: TCP
+          port: 9187
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-dns
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# The instance manager in every PostgreSQL pod and Job watches its Cluster through the API
+# server (leader status, secrets, certificates). The overlay sets the API server endpoint.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-kubernetes-api
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: ems-postgres
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.20/32
+      ports:
+        - protocol: TCP
+          port: 6443
+        - protocol: TCP
+          port: 443
+---
+# WAL archiving and base backups (Barman Cloud plugin sidecar) to the backup object store.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-backup-object-store
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: ems-postgres
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.21/32
+      ports:
+        - protocol: TCP
+          port: 443

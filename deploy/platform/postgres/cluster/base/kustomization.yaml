@@ -1,0 +1,17 @@
+# PostgreSQL for one EMS environment (docs/postgres.md). Not deployable on its own: an overlay in
+# ../overlays sets the namespace, sizes, replica count, backup target and network endpoints.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ems
+    includeSelectors: false
+    includeTemplates: false
+
+resources:
+  - tls.yaml
+  - cluster.yaml
+  - databases.yaml
+  - backup.yaml
+  - network-policies.yaml
