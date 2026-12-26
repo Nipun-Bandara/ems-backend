@@ -1,6 +1,7 @@
 package com.ems.common.outbox;
 
 import com.ems.common.event.EventEnvelope;
+import com.ems.common.observability.TraceContextCarrier;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +30,16 @@ public class OutboxPublisher {
 
     private final OutboxRepository repository;
     private final JsonMapper jsonMapper;
+    private final TraceContextCarrier traceContext;
 
     public OutboxPublisher(OutboxRepository repository, JsonMapper jsonMapper) {
+        this(repository, jsonMapper, TraceContextCarrier.NOOP);
+    }
+
+    public OutboxPublisher(OutboxRepository repository, JsonMapper jsonMapper, TraceContextCarrier traceContext) {
         this.repository = repository;
         this.jsonMapper = jsonMapper;
+        this.traceContext = traceContext;
     }
 
     /**
@@ -59,6 +66,8 @@ public class OutboxPublisher {
                 type,
                 jsonMapper.writeValueAsString(payload),
                 envelope.correlationId(),
+                // The caller's trace, kept with the row so the eventual publish continues it.
+                traceContext.current(),
                 envelope.occurredAt());
         repository.save(event);
         return event.getId();

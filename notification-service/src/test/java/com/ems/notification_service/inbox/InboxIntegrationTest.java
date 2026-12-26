@@ -363,6 +363,7 @@ class InboxIntegrationTest {
         call(get("/api/audit"), ANN).andExpect(status().isForbidden());
         call(get("/internal/audit-log"), ANN).andExpect(status().isForbidden());
         call(get("/actuator/env"), ANN).andExpect(status().isForbidden());
-        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        // Health and metrics are on the private management port only (item 48).
+        mvc.perform(get("/actuator/health")).andExpect(status().isNotFound());
     }
 }

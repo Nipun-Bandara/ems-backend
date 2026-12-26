@@ -1,0 +1,147 @@
+# Local observability stack for ems-backend: OpenTelemetry Collector, Prometheus,
+# Grafana, Loki and Tempo. Layered on top of the base file:
+#
+#     docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+#
+# Then run the services on the host with (see docs/observability.md):
+#     EMS_OTLP_ENDPOINT=http://localhost:4318 EMS_LOG_DIR=$PWD/observability/logs
+#
+# Every port is bound to 127.0.0.1: none of this is reachable from the network, and
+# none of it is routed by the api-gateway. The Grafana login is a local default like
+# the other credentials in docker-compose.yml, never a real one.
+#
+# Versions are pinned and were chosen together (December 2026):
+#   otel/opentelemetry-collector-contrib 0.167.0  OTLP in; Tempo (OTLP gRPC) and Loki (OTLP HTTP) out
+#   prom/prometheus v3.17.0                       scrapes the services' management ports and RabbitMQ
+#   grafana/loki 3.6.24                           native OTLP ingestion, structured metadata (schema v13)
+#   grafana/tempo 2.10.11                         OTLP receiver, TraceQL
+#   grafana/grafana 13.4.1                        datasources and dashboards provisioned from files
+
+name: ems
+
+services:
+  rabbitmq:
+    # The official image ships the rabbitmq_prometheus plugin enabled on :15692.
+    # Prometheus reaches it over ems-network; nothing is published to the host.
+    expose:
+      - "15692"
+
+  # The collector image is distroless and runs as uid 10001, but a new named volume is
+  # owned by root: hand its checkpoint directory over once before the collector starts.
+  otel-collector-storage-init:
+    image: busybox:1.37.0
+    container_name: ems-otel-collector-storage-init
+    command: ["chown", "-R", "10001:10001", "/var/lib/otelcol/file_storage"]
+    volumes:
+      - otel-collector-storage:/var/lib/otelcol/file_storage
+    networks:
+      - ems-network
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    container_name: ems-otel-collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+      # ECS JSON logs the services write when EMS_LOG_DIR points here.
+      - ./observability/logs:/var/log/ems:ro
+      - otel-collector-storage:/var/lib/otelcol/file_storage
+    ports:
+      - "127.0.0.1:4317:4317"  # OTLP gRPC
+      - "127.0.0.1:4318:4318"  # OTLP HTTP (EMS_OTLP_ENDPOINT)
+    depends_on:
+      otel-collector-storage-init:
+        condition: service_completed_successfully
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_started
+    networks:
+      - ems-network
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: ems-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"  # UI and alerts -> http://localhost:9090/alerts
+    extra_hosts:
+      # The services run on the host; their management ports are scraped from here.
+      - "host.docker.internal:host-gateway"
+    networks:
+      - ems-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  loki:
+    image: grafana/loki:3.6.24
+    container_name: ems-loki
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    networks:
+      - ems-network
+
+  tempo:
+    image: grafana/tempo:2.10.11
+    container_name: ems-tempo
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo/config.yaml"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo/config.yaml:ro
+      - tempo-data:/var/tempo
+    networks:
+      - ems-network
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: ems-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ems_local_dev
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"  # -> http://localhost:3001 (3000 is the frontend)
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_started
+      tempo:
+        condition: service_started
+    networks:
+      - ems-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  otel-collector-storage:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

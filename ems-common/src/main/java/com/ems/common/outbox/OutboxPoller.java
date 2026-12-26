@@ -2,9 +2,13 @@ package com.ems.common.outbox;
 
 import com.ems.common.event.EventEnvelope;
 import com.ems.common.messaging.RabbitTopologyConfig;
+import com.ems.common.observability.TraceContextCarrier;
 import com.ems.common.web.CorrelationIdFilter;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -29,22 +33,47 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class OutboxPoller {
 
+    /** Span tags for one publish attempt; the correlation id makes it findable in Tempo. */
+    private static Map<String, String> publishTags(OutboxEvent event) {
+        Map<String, String> tags = new java.util.HashMap<>();
+        tags.put("ems.event.type", event.getType());
+        tags.put("ems.outbox.attempt", String.valueOf(event.getAttempts() + 1));
+        if (event.getCorrelationId() != null) {
+            tags.put("ems.correlation_id", event.getCorrelationId());
+        }
+        return tags;
+    }
+
     private static final Logger log = LoggerFactory.getLogger(OutboxPoller.class);
 
     private final OutboxRepository repository;
     private final RabbitTemplate rabbitTemplate;
     private final JsonMapper jsonMapper;
     private final OutboxProperties properties;
+    private final TraceContextCarrier traceContext;
+    private final MeterRegistry meterRegistry;
 
     public OutboxPoller(
             OutboxRepository repository,
             RabbitTemplate rabbitTemplate,
             JsonMapper jsonMapper,
             OutboxProperties properties) {
+        this(repository, rabbitTemplate, jsonMapper, properties, TraceContextCarrier.NOOP, null);
+    }
+
+    public OutboxPoller(
+            OutboxRepository repository,
+            RabbitTemplate rabbitTemplate,
+            JsonMapper jsonMapper,
+            OutboxProperties properties,
+            TraceContextCarrier traceContext,
+            MeterRegistry meterRegistry) {
         this.repository = repository;
         this.rabbitTemplate = rabbitTemplate;
         this.jsonMapper = jsonMapper;
         this.properties = properties;
+        this.traceContext = traceContext;
+        this.meterRegistry = meterRegistry;
     }
 
     /**
@@ -75,17 +104,24 @@ public class OutboxPoller {
     private boolean publish(OutboxEvent event) {
         Instant now = Instant.now();
         try {
-            // The poller runs on a scheduler thread with an empty MDC, so the id is put
-            // back for the duration of the send: it is what the outbound post processor
-            // copies onto the message, and what ties the consumer's logs back to the
-            // original request.
+            // The poller runs on a scheduler thread with an empty MDC and no span, so both
+            // are put back for the duration of the send. The correlation id is what the
+            // outbound post processor copies onto the message; the span, opened under the
+            // traceparent stored with the row, makes the RabbitTemplate's send span (and its
+            // traceparent header) part of the original request's trace — on every attempt.
             withCorrelationId(
                     event.getCorrelationId(),
-                    () -> rabbitTemplate.convertAndSend(
-                            RabbitTopologyConfig.EVENTS_EXCHANGE, event.getType(), envelopeFor(event)));
+                    () -> traceContext.continueFrom(
+                            event.getTraceParent(), "outbox publish", publishTags(event), () -> {
+                                rabbitTemplate.convertAndSend(
+                                        RabbitTopologyConfig.EVENTS_EXCHANGE, event.getType(), envelopeFor(event));
+                                return null;
+                            }));
             event.markSent(now);
+            count(event, "sent");
             return true;
         } catch (RuntimeException ex) {
+            count(event, "failed");
             event.markFailed(properties.nextAttemptAfter(event.getAttempts() + 1, now));
             log.warn(
                     "Could not publish outbox event {} ({}), attempt {} of {}; next attempt at {}",
@@ -97,6 +133,19 @@ public class OutboxPoller {
                     ex);
             return false;
         }
+    }
+
+    /** Publish attempts by outcome and event type; both are small, fixed sets. */
+    private void count(OutboxEvent event, String result) {
+        if (meterRegistry == null) {
+            return;
+        }
+        Counter.builder("ems.outbox.publish")
+                .description("Outbox publish attempts")
+                .tag("result", result)
+                .tag("event.type", event.getType())
+                .register(meterRegistry)
+                .increment();
     }
 
     /**

@@ -1,0 +1,112 @@
+# Actionable EMS alerts. Each says what is wrong, where to look and what to do;
+# runbooks are in docs/observability.md#alerts. Thresholds are set for the local
+# stack so each can be triggered in a minute or two (see "Trying the alerts").
+groups:
+  - name: ems-delivery
+    rules:
+      - alert: EmsOutboxBacklogAging
+        # Local test alert: stop RabbitMQ and change anything that publishes an event.
+        expr: max by (application) (ems_outbox_oldest_age_seconds) > 60
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.application }}: outbox events waiting {{ $value | humanizeDuration }}"
+          description: >-
+            Events committed by {{ $labels.application }} have not reached RabbitMQ for over a
+            minute, so other services are not seeing its changes. Usually the broker is down or
+            unreachable (check EmsBrokerUnreachable and the service's "Could not publish outbox
+            event" warnings). Business requests keep succeeding; delivery resumes on its own
+            once the broker is back, and this alert then clears.
+          runbook: docs/observability.md#outbox-backlog
+
+      - alert: EmsOutboxEventsExhausted
+        expr: max by (application) (ems_outbox_exhausted) > 0
+        for: 1m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.application }}: {{ $value }} outbox events gave up"
+          description: >-
+            Events used every publish attempt and will not be retried automatically. Find them
+            with: SELECT id, type, attempts, created_at FROM outbox_event WHERE sent_at IS NULL
+            AND attempts >= 10; fix the cause, then reset attempts and next_attempt_at.
+          runbook: docs/observability.md#outbox-exhausted
+
+      - alert: EmsMessagesParked
+        expr: sum by (application, queue) (increase(ems_messaging_parked_total[10m])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.queue }}: messages parked after failing every retry"
+          description: >-
+            {{ $labels.application }} could not handle messages on {{ $labels.queue }} after 3
+            attempts; they are in the matching .parked queue with x-exception-* headers. Read the
+            service's error logs for that time (Loki, by trace id), fix, then shovel them back.
+          runbook: docs/observability.md#parked-messages
+
+      - alert: EmsBrokerUnreachable
+        expr: up{job="rabbitmq"} == 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "RabbitMQ is not answering"
+          description: >-
+            Prometheus cannot scrape RabbitMQ. Services keep accepting work (events wait in
+            their outboxes) but nothing is delivered. Check `docker compose ps rabbitmq`.
+          runbook: docs/observability.md#outbox-backlog
+
+  - name: ems-workflows
+    rules:
+      - alert: EmsLeaveApprovalTimedOut
+        expr: increase(ems_leave_workflow_timeouts_total[15m]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Leave approvals compensated after a step timeout"
+          description: >-
+            {{ $value | humanize }} approval workflow(s) hit a step deadline or retry limit and
+            were rolled back (APPROVAL_FAILED). Usually step commands are not being delivered —
+            check the outbox alerts and leave-service logs.
+          runbook: docs/observability.md#saga-timeouts
+
+      - alert: EmsDocumentJobsFailing
+        expr: increase(ems_document_job_failures_total[30m]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.job }} jobs failed after their last attempt"
+          description: >-
+            Letter {{ $labels.job }} jobs ran out of attempts. The job's last_error says why
+            (storage_unavailable, timeout, …); HR can retry once the cause is fixed.
+          runbook: docs/observability.md#job-failures
+
+  - name: ems-http
+    rules:
+      - alert: EmsHttpErrorRate
+        expr: >-
+          (sum by (application) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+           / sum by (application) (rate(http_server_requests_seconds_count[5m])) > 0.05)
+          and sum by (application) (rate(http_server_requests_seconds_count[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.application }}: {{ $value | humanizePercentage }} of requests fail"
+          description: >-
+            More than 5% of {{ $labels.application }} requests return 5xx. Open the HTTP panel in
+            the EMS overview dashboard, then the failing traces in Tempo.
+          runbook: docs/observability.md#http-errors
+
+      - alert: EmsServiceDown
+        expr: up{job="ems-services"} == 0
+        for: 2m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.service }} is not being scraped"
+          description: >-
+            Prometheus cannot reach {{ $labels.service }} on its management port
+            ({{ $labels.instance }}). Locally this just means the service is not running.
+          runbook: docs/observability.md#service-down
