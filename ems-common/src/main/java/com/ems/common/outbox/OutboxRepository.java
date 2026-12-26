@@ -30,4 +30,27 @@ public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
                     FOR UPDATE SKIP LOCKED
                     """, nativeQuery = true)
     List<OutboxEvent> claimDue(@Param("maxAttempts") int maxAttempts, @Param("batchSize") int batchSize);
+
+    /** Events still owed to the broker and still being retried. Read by {@link OutboxMetrics}. */
+    @Query(
+            value = "SELECT count(*) FROM outbox_event WHERE sent_at IS NULL AND attempts < :maxAttempts",
+            nativeQuery = true)
+    long countPending(@Param("maxAttempts") int maxAttempts);
+
+    /**
+     * Seconds since the oldest event still being retried was written, or 0 with none. Grows
+     * steadily while the broker is unreachable, which is what the outbox-age alert watches.
+     */
+    @Query(value = """
+                    SELECT COALESCE(EXTRACT(EPOCH FROM (now() - min(created_at))), 0)::float8
+                    FROM outbox_event
+                    WHERE sent_at IS NULL AND attempts < :maxAttempts
+                    """, nativeQuery = true)
+    double oldestPendingAgeSeconds(@Param("maxAttempts") int maxAttempts);
+
+    /** Events that used up every attempt and now wait for a human. */
+    @Query(
+            value = "SELECT count(*) FROM outbox_event WHERE sent_at IS NULL AND attempts >= :maxAttempts",
+            nativeQuery = true)
+    long countExhausted(@Param("maxAttempts") int maxAttempts);
 }

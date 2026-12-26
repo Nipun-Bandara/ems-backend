@@ -100,7 +100,7 @@ class LeaveIntegrationTest {
         assertThat(jdbc.queryForList(
                         "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
                         String.class))
-                .containsExactly("1", "2", "3", "4", "5");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7");
         assertThat(jdbc.queryForObject("SELECT to_regclass('outbox_event')::text", String.class))
                 .isEqualTo("outbox_event");
         assertThat(admin.getQueueProperties("leave.q")).isNotNull();

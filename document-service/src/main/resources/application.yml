@@ -22,7 +22,8 @@ server:
   port: 8090
 logging:
   pattern:
-    correlation: "[%X{correlationId:-}] "
+    # Correlation, trace and span ids on every line (docs/observability.md).
+    correlation: "[%X{correlationId:-},%X{traceId:-},%X{spanId:-}] "
 ems:
   # Documents live only in the private ems-documents bucket; this service never writes files
   # to local disk and returns signed URLs only after authorization.
@@ -76,3 +77,10 @@ ems:
       organisation-name: ${LETTER_ORGANISATION_NAME:}
       zone: ${LETTER_ZONE:}
       preview-url-ttl: ${LETTER_PREVIEW_URL_TTL:5m}
+
+management:
+  server:
+    # Health and the Prometheus scrape live on their own port, which the gateway never
+    # routes and which only the private network reaches; the shared exposure, tags and
+    # tracing defaults come from ems-common (docs/observability.md).
+    port: ${MANAGEMENT_PORT:18090}

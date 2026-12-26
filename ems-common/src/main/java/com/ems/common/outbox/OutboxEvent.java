@@ -49,6 +49,14 @@ public class OutboxEvent implements Persistable<UUID> {
     @Column(name = "correlation_id")
     private String correlationId;
 
+    /**
+     * W3C {@code traceparent} of the span that wrote the row, so the publish — however late,
+     * and on whichever attempt — joins the trace of the request that caused it. Null for rows
+     * written without an active span. See {@code TraceContextCarrier}.
+     */
+    @Column(name = "trace_parent")
+    private String traceParent;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -85,6 +93,7 @@ public class OutboxEvent implements Persistable<UUID> {
             String type,
             String payload,
             String correlationId,
+            String traceParent,
             Instant createdAt) {
         this.id = id;
         this.aggregateType = aggregateType;
@@ -92,6 +101,7 @@ public class OutboxEvent implements Persistable<UUID> {
         this.type = type;
         this.payload = payload;
         this.correlationId = correlationId;
+        this.traceParent = traceParent;
         this.createdAt = createdAt;
         this.attempts = 0;
         this.nextAttemptAt = createdAt;
@@ -143,6 +153,10 @@ public class OutboxEvent implements Persistable<UUID> {
 
     public String getCorrelationId() {
         return correlationId;
+    }
+
+    public String getTraceParent() {
+        return traceParent;
     }
 
     public Instant getCreatedAt() {

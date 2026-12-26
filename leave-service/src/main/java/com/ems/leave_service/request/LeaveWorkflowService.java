@@ -2,12 +2,15 @@ package com.ems.leave_service.request;
 
 import static com.ems.leave_service.request.WorkflowModels.*;
 
+import com.ems.common.observability.TraceContextCarrier;
 import com.ems.common.outbox.OutboxPublisher;
+import com.ems.common.web.CorrelationIdFilter;
 import com.ems.leave_service.balance.LeaveBalanceService;
 import com.ems.leave_service.balance.WorkingCalendar;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -26,6 +29,7 @@ public class LeaveWorkflowService {
     private final OutboxPublisher outbox;
     private final WorkflowFaults faults;
     private final WorkingCalendar calendar;
+    private final TraceContextCarrier traceContext;
 
     public LeaveWorkflowService(
             JdbcTemplate jdbc,
@@ -33,13 +37,15 @@ public class LeaveWorkflowService {
             LeaveBalanceService balances,
             OutboxPublisher outbox,
             WorkflowFaults faults,
-            WorkingCalendar calendar) {
+            WorkingCalendar calendar,
+            TraceContextCarrier traceContext) {
         this.jdbc = jdbc;
         this.requests = requests;
         this.balances = balances;
         this.outbox = outbox;
         this.faults = faults;
         this.calendar = calendar;
+        this.traceContext = traceContext;
     }
 
     @Transactional
@@ -92,7 +98,7 @@ public class LeaveWorkflowService {
         UUID id = UUID.randomUUID(), step = UUID.randomUUID();
         String state = cancel ? "REMOVE_CALENDAR" : "DEBIT";
         jdbc.update(
-                "INSERT INTO leave_workflow(id,request_id,operation,state,step_id,actor_id,reason,expected_version,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO leave_workflow(id,request_id,operation,state,step_id,actor_id,reason,expected_version,idempotency_key,trace_parent,correlation_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 id,
                 requestId,
                 operation,
@@ -101,7 +107,10 @@ public class LeaveWorkflowService {
                 actor,
                 input.reason().trim(),
                 input.version(),
-                input.idempotencyKey());
+                input.idempotencyKey(),
+                // Where this workflow came from, for steps the recovery poller advances later.
+                traceContext.current(),
+                originCorrelationId());
         jdbc.update(
                 "INSERT INTO leave_request_action(request_id,idempotency_key,actor_id,action,reason) VALUES (?,?,?,?,?)",
                 requestId,
@@ -138,6 +147,23 @@ public class LeaveWorkflowService {
         var rows = jdbc.query("SELECT * FROM leave_workflow WHERE id=?", this::map, id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Workflow not found");
         return rows.getFirst();
+    }
+
+    /** The current correlation id when it is well formed (it is stored, and must fit 64 chars). */
+    private static String originCorrelationId() {
+        String id = MDC.get(CorrelationIdFilter.CORRELATION_ID_MDC_KEY);
+        return id != null && id.matches("[A-Za-z0-9._-]{1,64}") ? id : null;
+    }
+
+    /** The trace and correlation id of the request that started a workflow; either may be null. */
+    public record Origin(String traceParent, String correlationId) {}
+
+    public Origin origin(UUID id) {
+        var rows = jdbc.query(
+                "SELECT trace_parent, correlation_id FROM leave_workflow WHERE id=?",
+                (r, n) -> new Origin(r.getString("trace_parent"), r.getString("correlation_id")),
+                id);
+        return rows.isEmpty() ? new Origin(null, null) : rows.getFirst();
     }
 
     public List<Workflow> due() {

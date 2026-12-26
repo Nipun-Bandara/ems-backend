@@ -1,0 +1,53 @@
+# Prometheus v3.17 for the local EMS stack.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # Each service's private management port (server.port + 10000), on the host.
+  # The `service` label repeats the `application` tag the services add themselves,
+  # so a target that is down still shows which service it is.
+  - job_name: ems-services
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:18080"]
+        labels: { service: api-gateway }
+      - targets: ["host.docker.internal:18081"]
+        labels: { service: identity-service }
+      - targets: ["host.docker.internal:18083"]
+        labels: { service: employee-service }
+      - targets: ["host.docker.internal:18084"]
+        labels: { service: org-service }
+      - targets: ["host.docker.internal:18085"]
+        labels: { service: leave-service }
+      - targets: ["host.docker.internal:18086"]
+        labels: { service: timesheet-service }
+      - targets: ["host.docker.internal:18087"]
+        labels: { service: claim-service }
+      - targets: ["host.docker.internal:18088"]
+        labels: { service: recruitment-service }
+      - targets: ["host.docker.internal:18089"]
+        labels: { service: engagement-service }
+      - targets: ["host.docker.internal:18090"]
+        labels: { service: document-service }
+      - targets: ["host.docker.internal:18091"]
+        labels: { service: notification-service }
+
+  # RabbitMQ's own plugin. The detailed endpoint adds per-queue depth, which is how
+  # the .retry and .parked queues are watched. Queue names are a fixed set.
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+  - job_name: rabbitmq-queues
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8888"]

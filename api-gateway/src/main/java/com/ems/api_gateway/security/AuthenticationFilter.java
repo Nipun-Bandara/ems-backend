@@ -56,8 +56,9 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             // present, and the reset link is opened from a mail client that has none either.
             "/api/auth/forgot-password",
             "/api/auth/reset-password",
-            "/.well-known/**",
-            "/actuator/health/**");
+            // Health and metrics are not here: they live on the private management port
+            // (18080), which the gateway never serves publicly (docs/observability.md).
+            "/.well-known/**");
 
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 

@@ -1,0 +1,3 @@
+# Local service logs (EMS_LOG_DIR), read by the collector. Never committed.
+*
+!.gitignore

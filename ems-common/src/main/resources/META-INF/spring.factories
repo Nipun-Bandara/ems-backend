@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.ems.common.messaging.MessagingDefaultsEnvironmentPostProcessor
+com.ems.common.messaging.MessagingDefaultsEnvironmentPostProcessor,\
+com.ems.common.observability.ObservabilityDefaultsEnvironmentPostProcessor

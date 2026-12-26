@@ -38,6 +38,44 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
+        <!--
+            Observability every service shares (docs/observability.md). Not optional, for
+            the same reason as the broker topology: one dependency on ems-common gives a
+            service the same telemetry as all the others.
+            - actuator + Prometheus registry: metrics scraped from the private management
+              port. Metrics leave the JVM this one way only; the OTLP metrics registry in
+              spring-boot-starter-opentelemetry is deliberately not used, so nothing is
+              exported twice.
+            - Micrometer Tracing with the OpenTelemetry bridge, and the OTLP span exporter:
+              the Spring-native instrumentation (HTTP server/client, RabbitTemplate and
+              listener observations) creates the spans; only traces go out over OTLP.
+            All versions come from the Spring Boot BOM (Micrometer 1.16, Micrometer Tracing
+            1.6, OpenTelemetry Java 1.55).
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-tracing-bridge-otel</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-otlp</artifactId>
+        </dependency>
         <!-- Jackson 3, matching the JsonMapper Spring Boot 4 auto-configures. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
@@ -69,6 +107,25 @@
             <artifactId>spring-security-core</artifactId>
             <optional>true</optional>
         </dependency>
+        <!--
+            Optional, for ManagementSecurityAutoConfiguration only: services that use Spring
+            Security already have these; the gateway does not, and needs none of it.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-security</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-config</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-web</artifactId>
+            <optional>true</optional>
+        </dependency>
 
         <!--
             The outbox needs JPA, AOP and Flyway, and api-gateway needs none of them.
@@ -95,6 +152,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- The topology test needs a real broker: nothing else proves that a

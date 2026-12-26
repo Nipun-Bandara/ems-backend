@@ -1,5 +1,9 @@
 package com.ems.common.outbox;
 
+import com.ems.common.observability.TraceContextCarrier;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import org.aspectj.weaver.Advice;
@@ -49,9 +53,29 @@ public class OutboxAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public OutboxPublisher outboxPublisher(OutboxRepository repository, ObjectProvider<JsonMapper> jsonMapper) {
+    public OutboxPublisher outboxPublisher(
+            OutboxRepository repository,
+            ObjectProvider<JsonMapper> jsonMapper,
+            ObjectProvider<Tracer> tracer,
+            ObjectProvider<Propagator> propagator) {
         return new OutboxPublisher(
-                repository, jsonMapper.getIfAvailable(() -> JsonMapper.builder().build()));
+                repository,
+                jsonMapper.getIfAvailable(() -> JsonMapper.builder().build()),
+                traceContext(tracer, propagator));
+    }
+
+    /** Outbox backlog gauges for the Prometheus scrape; see {@link OutboxMetrics}. */
+    @Bean
+    @ConditionalOnClass(MeterRegistry.class)
+    @ConditionalOnMissingBean
+    public OutboxMetrics outboxMetrics(OutboxRepository repository, OutboxProperties properties) {
+        return new OutboxMetrics(repository, properties);
+    }
+
+    static TraceContextCarrier traceContext(ObjectProvider<Tracer> tracer, ObjectProvider<Propagator> propagator) {
+        Tracer t = tracer.getIfAvailable();
+        Propagator p = propagator.getIfAvailable();
+        return t == null || p == null ? TraceContextCarrier.NOOP : new TraceContextCarrier(t, p);
     }
 
     /**
@@ -69,12 +93,17 @@ public class OutboxAutoConfiguration {
                 OutboxRepository repository,
                 RabbitTemplate rabbitTemplate,
                 ObjectProvider<JsonMapper> jsonMapper,
-                OutboxProperties properties) {
+                OutboxProperties properties,
+                ObjectProvider<Tracer> tracer,
+                ObjectProvider<Propagator> propagator,
+                ObjectProvider<MeterRegistry> meterRegistry) {
             return new OutboxPoller(
                     repository,
                     rabbitTemplate,
                     jsonMapper.getIfAvailable(() -> JsonMapper.builder().build()),
-                    properties);
+                    properties,
+                    traceContext(tracer, propagator),
+                    meterRegistry.getIfAvailable());
         }
     }
 

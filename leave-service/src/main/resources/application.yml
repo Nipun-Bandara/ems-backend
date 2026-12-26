@@ -12,10 +12,18 @@ server:
   port: 8085
 logging:
   pattern:
-    correlation: "[%X{correlationId:-}] "
+    # Correlation, trace and span ids on every line (docs/observability.md).
+    correlation: "[%X{correlationId:-},%X{traceId:-},%X{spanId:-}] "
 ems:
   storage:
     enabled: false
   leave:
     timezone: ${ORGANIZATION_TIMEZONE:Asia/Colombo}
     workweek: ${ORGANIZATION_WORKWEEK:MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY}
+
+management:
+  server:
+    # Health and the Prometheus scrape live on their own port, which the gateway never
+    # routes and which only the private network reaches; the shared exposure, tags and
+    # tracing defaults come from ems-common (docs/observability.md).
+    port: ${MANAGEMENT_PORT:18085}

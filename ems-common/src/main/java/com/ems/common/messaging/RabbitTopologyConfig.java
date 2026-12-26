@@ -1,9 +1,13 @@
 package com.ems.common.messaging;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.util.List;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.ExchangeBuilder;
+import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
@@ -112,6 +116,11 @@ public class RabbitTopologyConfig {
         RabbitTemplate template = new RabbitTemplate(connectionFactory);
         template.setMessageConverter(messageConverter);
         template.setBeforePublishPostProcessors(correlationIdOutbound);
+        // Micrometer observation of every send: a producer span (child of whatever span is
+        // current — the outbox poller opens one under the original request) and a W3C
+        // traceparent header on the message, which the listener side continues. Without an
+        // ObservationRegistry in the context this is a no-op.
+        template.setObservationEnabled(true);
         template.setMandatory(true);
         template.setConfirmCallback((correlationData, ack, cause) -> {
             if (!ack) {
@@ -136,13 +145,56 @@ public class RabbitTopologyConfig {
      * the count cannot be lost to a requeue.
      */
     @Bean
-    public MethodInterceptor emsRetryInterceptor(RabbitTemplate rabbitTemplate) {
+    public MethodInterceptor emsRetryInterceptor(
+            RabbitTemplate rabbitTemplate, ObjectProvider<MeterRegistry> meterRegistry) {
+        MessageRecoverer parking = parkingRecoverer(rabbitTemplate);
+        MeterRegistry registry = meterRegistry.getIfAvailable();
+        MessageRecoverer counted = registry == null
+                ? parking
+                : (message, cause) -> {
+                    // Counted before the republish, so a parking that itself fails still shows.
+                    count(registry, "ems.messaging.parked", "Messages parked after exhausting retries", message);
+                    parking.recover(message, cause);
+                };
         return RetryInterceptorBuilder.stateless()
                 // total attempts = 1 initial + maxRetries
                 .maxRetries(MAX_ATTEMPTS - 1)
                 .backOffOptions(RETRY_INITIAL_INTERVAL_MS, RETRY_MULTIPLIER, RETRY_MAX_INTERVAL_MS)
-                .recoverer(parkingRecoverer(rabbitTemplate))
+                .recoverer(counted)
                 .build();
+    }
+
+    /**
+     * Sits inside the retry interceptor, so it sees every attempt: counts each failed delivery
+     * per queue, which is the retry rate a dashboard shows next to the parked count.
+     */
+    static MethodInterceptor failedAttemptCounter(MeterRegistry registry) {
+        return invocation -> {
+            try {
+                return invocation.proceed();
+            } catch (Throwable ex) {
+                for (Object argument : invocation.getArguments()) {
+                    if (argument instanceof Message message) {
+                        count(registry, "ems.messaging.listener.failures", "Failed listener attempts", message);
+                    } else if (argument instanceof List<?> batch
+                            && !batch.isEmpty()
+                            && batch.getFirst() instanceof Message first) {
+                        count(registry, "ems.messaging.listener.failures", "Failed listener attempts", first);
+                    }
+                }
+                throw ex;
+            }
+        };
+    }
+
+    /** Tagged by queue only: a small, fixed set, unlike message or event ids. */
+    private static void count(MeterRegistry registry, String name, String description, Message message) {
+        String queue = message.getMessageProperties().getConsumerQueue();
+        Counter.builder(name)
+                .description(description)
+                .tag("queue", queue == null ? "unknown" : queue)
+                .register(registry)
+                .increment();
     }
 
     /**
@@ -166,12 +218,22 @@ public class RabbitTopologyConfig {
             ConnectionFactory connectionFactory,
             MessageConverter messageConverter,
             CorrelationIdInboundPostProcessor correlationIdInbound,
-            MethodInterceptor emsRetryInterceptor) {
+            MethodInterceptor emsRetryInterceptor,
+            ObjectProvider<MeterRegistry> meterRegistry) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         configurer.configure(factory, connectionFactory);
         factory.setMessageConverter(messageConverter);
         factory.setAfterReceivePostProcessors(correlationIdInbound);
-        factory.setAdviceChain(emsRetryInterceptor);
+        MeterRegistry registry = meterRegistry.getIfAvailable();
+        if (registry == null) {
+            factory.setAdviceChain(emsRetryInterceptor);
+        } else {
+            factory.setAdviceChain(emsRetryInterceptor, failedAttemptCounter(registry));
+        }
+        // Consumer span per delivery, continuing the traceparent the producer put on the
+        // message (or starting a trace for one that has none). The correlation id is still
+        // restored by correlationIdInbound, so logs carry both.
+        factory.setObservationEnabled(true);
         // Anything the interceptor does not recover from goes to the dead letter exchange
         // instead of straight back onto the queue it just failed on.
         factory.setDefaultRequeueRejected(false);

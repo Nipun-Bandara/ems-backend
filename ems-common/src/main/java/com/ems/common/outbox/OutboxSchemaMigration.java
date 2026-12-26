@@ -50,14 +50,20 @@ public abstract class OutboxSchemaMigration extends BaseJavaMigration {
         return (int) crc32.getValue();
     }
 
+    /** The shared script this migration runs. Overridden by later shared migrations. */
+    protected String script() {
+        return SCRIPT;
+    }
+
     private String readScript() {
-        try (InputStream in = OutboxSchemaMigration.class.getClassLoader().getResourceAsStream(SCRIPT)) {
+        String script = script();
+        try (InputStream in = OutboxSchemaMigration.class.getClassLoader().getResourceAsStream(script)) {
             if (in == null) {
-                throw new IllegalStateException(SCRIPT + " is missing from the classpath; is ems-common on it?");
+                throw new IllegalStateException(script + " is missing from the classpath; is ems-common on it?");
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException ex) {
-            throw new IllegalStateException("Could not read " + SCRIPT, ex);
+            throw new IllegalStateException("Could not read " + script, ex);
         }
     }
 }
