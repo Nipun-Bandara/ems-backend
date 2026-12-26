@@ -1,0 +1,19 @@
+{
+  "consumer": "notification-service LeaveNotificationConsumer (@IdempotentConsumer notification.leave)",
+  "verifiedBy": "notification-service/src/test/java/com/ems/notification_service/inbox/NotificationConsumerContractTest.java",
+  "events": {
+    "leave.approved": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/workflowId": "uuid",
+        "/payload/requestId": "uuid",
+        "/payload/employeeId": "integer",
+        "/payload/startDate": "date",
+        "/payload/endDate": "date"
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "consumer": "engagement-service DashboardProjector (@IdempotentConsumer engagement.dashboard)",
+  "verifiedBy": "engagement-service/src/test/java/com/ems/engagement_service/dashboard/DashboardConsumerContractTest.java",
+  "events": {
+    "leave.approved": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/request/id": "uuid",
+        "/payload/request/employeeId": "integer",
+        "/payload/request/approverId": "integer",
+        "/payload/request/status": "enum",
+        "/payload/request/version": "integer",
+        "/payload/request/typeId": "uuid",
+        "/payload/request/startDate": "date",
+        "/payload/request/endDate": "date",
+        "/payload/request/dayFraction": "enum",
+        "/payload/request/calculatedDays": "string"
+      }
+    },
+    "leave.balance.restored": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/request/id": "uuid",
+        "/payload/request/employeeId": "integer",
+        "/payload/request/approverId": "integer",
+        "/payload/request/status": "enum",
+        "/payload/request/version": "integer",
+        "/payload/request/typeId": "uuid",
+        "/payload/request/startDate": "date",
+        "/payload/request/endDate": "date",
+        "/payload/request/dayFraction": "enum",
+        "/payload/request/calculatedDays": "string"
+      }
+    }
+  }
+}

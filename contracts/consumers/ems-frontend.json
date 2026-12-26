@@ -1,0 +1,65 @@
+{
+  "consumer": "ems-frontend BFF (app/lib/session.ts, app/api/auth/*) and service modules",
+  "verifiedBy": "ems-frontend generated types (npm run contracts:check, tsc) and ContractCatalogTest",
+  "openapi": {
+    "identity": {
+      "AuthResponse": {
+        "/token": "string|null",
+        "/refreshToken": "string|null",
+        "/userId": "integer",
+        "/email": "string",
+        "/username": "string",
+        "/departmentId": "integer|null",
+        "/departmentName": "string|null",
+        "/roles": "array",
+        "/isBanned": "boolean|null",
+        "/emailVerified": "boolean|null"
+      },
+      "UserPage": {
+        "/users": "array",
+        "/hasNext": "boolean",
+        "/hasPrevious": "boolean"
+      },
+      "ErrorResponse": {
+        "/status": "integer",
+        "/error": "string",
+        "/message": "string|null"
+      }
+    },
+    "leave": {
+      "LeaveRequest": {
+        "/id": "uuid",
+        "/status": "enum",
+        "/startDate": "date",
+        "/endDate": "date",
+        "/version": "integer",
+        "/calculatedDays": "string",
+        "/dayFraction": "enum"
+      },
+      "Error": {
+        "/status": "integer",
+        "/message": "string"
+      }
+    },
+    "document": {
+      "DocumentPage": {
+        "/items": "array",
+        "/page": "integer",
+        "/limit": "integer",
+        "/total": "integer",
+        "/hasNext": "boolean"
+      },
+      "LetterPage": {
+        "/items": "array",
+        "/page": "integer",
+        "/limit": "integer",
+        "/total": "integer",
+        "/hasNext": "boolean"
+      },
+      "ErrorResponse": {
+        "/status": "integer",
+        "/message": "string"
+      }
+    }
+  }
+}

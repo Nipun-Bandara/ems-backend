@@ -1,0 +1,43 @@
+{
+  "consumer": "notification-service InboxConsumer (@IdempotentConsumer notification.inbox)",
+  "verifiedBy": "notification-service/src/test/java/com/ems/notification_service/inbox/NotificationConsumerContractTest.java",
+  "events": {
+    "leave.approved": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/requestId": "uuid",
+        "/payload/employeeId": "integer",
+        "/payload/request/startDate": "date",
+        "/payload/request/endDate": "date"
+      }
+    },
+    "leave.balance.restored": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/outcome": "enum",
+        "/payload/requestId": "uuid",
+        "/payload/employeeId": "integer",
+        "/payload/workflowId": "uuid"
+      }
+    },
+    "document.letter.issued": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/status": "enum",
+        "/payload/requestId": "uuid",
+        "/payload/documentId": "uuid",
+        "/payload/employeeId": "integer",
+        "/payload/letterType": "enum"
+      }
+    }
+  }
+}

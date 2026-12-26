@@ -1,0 +1,20 @@
+{
+  "eventId": "44444444-4444-4444-8444-444444444401",
+  "type": "document.letter.issued",
+  "occurredAt": "2026-03-01T09:15:30.123456Z",
+  "payload": {
+    "requestId": "4d3c2b1a-0f9e-4d8c-9b7a-6f5e4d3c2b04",
+    "employeeId": 42,
+    "letterType": "SERVICE_LETTER",
+    "status": "ISSUED",
+    "version": 5,
+    "documentId": "5e4d3c2b-1a0f-4e9d-8c7b-6a5f4e3d2c05",
+    "issuedAt": "2026-03-01T09:15:30.123Z",
+    "futureOptional": {
+      "nested": true,
+      "note": "added by a newer producer"
+    }
+  },
+  "correlationId": "c0ffee00-0000-4000-8000-000000000001",
+  "schemaHint": "future envelope field; consumers must ignore it"
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ems.local/events/envelope.v1.schema.json",
+  "title": "EventEnvelope v1 (com.ems.common.event.EventEnvelope)",
+  "description": "What every outbox event looks like on the broker. eventId is the idempotency key @IdempotentConsumer records; a redelivery carries the same eventId.",
+  "type": "object",
+  "required": ["eventId", "type", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "minLength": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": ["string", "null"] },
+    "payload": { "type": "object" }
+  }
+}

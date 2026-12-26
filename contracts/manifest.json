@@ -1,0 +1,20 @@
+{
+  "$comment": "Index of EMS's checked-in contracts. docs/contracts.md explains each part; ems-common's ContractCatalogTest checks this file against the files it names.",
+  "openapi": {
+    "identity": "identity-service/api/openapi.json",
+    "employee": "docs/openapi/employee-profile.json",
+    "leave": "leave-service/api/leave.openapi.json",
+    "timesheet": "timesheet-service/api/openapi.json",
+    "claim": "claim-service/api/openapi.json",
+    "recruitment": "recruitment-service/openapi.json",
+    "engagement": "engagement-service/openapi.json",
+    "document": "document-service/openapi.json",
+    "notification": "notification-service/openapi.json"
+  },
+  "events": {
+    "leave.approved": { "producer": "leave-service", "versions": [1] },
+    "leave.balance.restored": { "producer": "leave-service", "versions": [1] },
+    "user.assignment.updated": { "producer": "identity-service", "versions": [1] },
+    "document.letter.issued": { "producer": "document-service", "versions": [1] }
+  }
+}

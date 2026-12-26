@@ -1,0 +1,23 @@
+{
+  "eventId": "22222222-2222-4222-8222-222222222202",
+  "type": "leave.balance.restored",
+  "occurredAt": "2026-03-01T09:15:30.123456Z",
+  "payload": {
+    "workflowId": "3a2b1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c03",
+    "requestId": "6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c1a01",
+    "employeeId": 42,
+    "outcome": "CANCELLED",
+    "request": {
+      "id": "6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c1a01",
+      "employeeId": 42,
+      "typeId": "0b7e3c55-1f2a-4d6b-8c9e-7a5f3e2d1c02",
+      "approverId": 7,
+      "startDate": "2026-03-02",
+      "endDate": "2026-03-04",
+      "dayFraction": "FULL",
+      "calculatedDays": "3",
+      "status": "CANCELLED",
+      "version": 4
+    }
+  }
+}

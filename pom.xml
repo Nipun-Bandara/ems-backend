@@ -37,6 +37,9 @@
         <jjwt.version>0.12.7</jjwt.version>
         <!-- Not managed by the Spring Boot BOM unless spring-security-oauth2-jose is in play. -->
         <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
+        <!-- Test scope only: validates provider responses and events against the checked-in
+             contracts (docs/contracts.md). Built on Jackson 3 (tools.jackson), like Boot 4. -->
+        <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <spotless.version>3.10.1</spotless.version>
         <palantir-java-format.version>2.97.0</palantir-java-format.version>
     </properties>
@@ -47,6 +50,20 @@
                 <groupId>com.ems</groupId>
                 <artifactId>ems-common</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <!-- ems-common's contract-test helpers (com.ems.common.contract), test scope. -->
+            <dependency>
+                <groupId>com.ems</groupId>
+                <artifactId>ems-common</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
+                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.springframework.cloud</groupId>

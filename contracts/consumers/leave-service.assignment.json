@@ -1,0 +1,17 @@
+{
+  "consumer": "leave-service EmployeeProjectionHandler (@IdempotentConsumer leave.employee-projection)",
+  "events": {
+    "user.assignment.updated": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/userId": "integer",
+        "/payload/departmentId": "integer|null",
+        "/payload/assignedAt": "date-time"
+      }
+    }
+  },
+  "verifiedBy": "leave-service/src/test/java/com/ems/leave_service/LeaveContractTest.java"
+}

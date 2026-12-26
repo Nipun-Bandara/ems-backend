@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ems.local/events/leave.balance.restored/v1.schema.json",
+  "title": "leave.balance.restored v1 (compensation)",
+  "description": "Published by leave-service (LeaveWorkflowService) when a cancel or a failed approval returns reserved days. outcome tells them apart. Consumers: notification-service InboxConsumer (outcome, requestId, employeeId, workflowId; notifies only APPROVAL_FAILED); engagement-service DashboardProjector (request).",
+  "allOf": [{ "$ref": "../envelope.v1.schema.json" }],
+  "properties": {
+    "type": { "const": "leave.balance.restored" },
+    "payload": {
+      "type": "object",
+      "required": ["workflowId", "requestId", "employeeId", "outcome", "request"],
+      "properties": {
+        "workflowId": { "type": "string", "format": "uuid" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "employeeId": { "type": "integer", "minimum": 1 },
+        "outcome": { "enum": ["CANCELLED", "APPROVAL_FAILED"] },
+        "request": { "$ref": "../leave-request.v1.schema.json" }
+      }
+    }
+  }
+}

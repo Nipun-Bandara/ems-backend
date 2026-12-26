@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ems.local/events/document.letter.issued/v1.schema.json",
+  "title": "document.letter.issued v1 (issued documents)",
+  "description": "Published by document-service (LetterIssueService) when a letter's PDF is issued. Consumer: notification-service InboxConsumer (status, requestId, documentId, employeeId, letterType). Adding a letterType is a breaking change for that consumer (it rejects unknown types) and needs v2 or a consumer release first: see docs/contracts.md.",
+  "allOf": [{ "$ref": "../envelope.v1.schema.json" }],
+  "properties": {
+    "type": { "const": "document.letter.issued" },
+    "payload": {
+      "type": "object",
+      "required": ["requestId", "employeeId", "letterType", "status", "version", "documentId", "issuedAt"],
+      "properties": {
+        "requestId": { "type": "string", "format": "uuid" },
+        "employeeId": { "type": "integer", "minimum": 1 },
+        "letterType": { "enum": ["EMPLOYMENT_CONFIRMATION", "SERVICE_LETTER"] },
+        "status": { "const": "ISSUED" },
+        "version": { "type": "integer", "minimum": 1 },
+        "documentId": { "type": "string", "format": "uuid" },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

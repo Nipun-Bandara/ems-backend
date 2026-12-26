@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ems.local/events/leave.approved/v1.schema.json",
+  "title": "leave.approved v1",
+  "description": "Published by leave-service (LeaveWorkflowService) when an approval workflow finishes. Consumers: notification-service LeaveNotificationConsumer (workflowId, requestId, employeeId, startDate, endDate) and InboxConsumer (requestId, employeeId, request.startDate/endDate); engagement-service DashboardProjector (request).",
+  "allOf": [{ "$ref": "../envelope.v1.schema.json" }],
+  "properties": {
+    "type": { "const": "leave.approved" },
+    "payload": {
+      "type": "object",
+      "required": ["workflowId", "requestId", "employeeId", "startDate", "endDate", "request"],
+      "properties": {
+        "workflowId": { "type": "string", "format": "uuid" },
+        "requestId": { "type": "string", "format": "uuid" },
+        "employeeId": { "type": "integer", "minimum": 1 },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "request": {
+          "allOf": [{ "$ref": "../leave-request.v1.schema.json" }],
+          "properties": { "status": { "const": "APPROVED" } }
+        }
+      }
+    }
+  }
+}
