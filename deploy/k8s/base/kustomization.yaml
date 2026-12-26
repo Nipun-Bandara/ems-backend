@@ -1,0 +1,64 @@
+# Application base for EMS: every implemented backend service and the frontend.
+# Rendered and applied through an overlay that sets the namespace, image digests, endpoints and
+# Secrets — never directly (deploy/k8s/README.md).
+#
+#     kubectl kustomize deploy/k8s/base
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ems
+    includeSelectors: false
+    includeTemplates: true
+
+resources:
+  - api-gateway
+  - identity-service
+  - employee-service
+  - org-service
+  - leave-service
+  - timesheet-service
+  - claim-service
+  - recruitment-service
+  - engagement-service
+  - document-service
+  - notification-service
+  - ems-frontend
+  - network-policies
+
+configMapGenerator:
+  - name: ems-runtime
+    envs:
+      - config/runtime.env
+  - name: ems-endpoints
+    envs:
+      - config/endpoints.env
+
+# Explicit, immutable-per-release tags; never `latest`. A release overlay replaces these with
+# digests (newTag + digest) from the release manifest.
+images:
+  - name: ems/api-gateway
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/identity-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/employee-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/org-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/leave-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/timesheet-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/claim-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/recruitment-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/engagement-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/document-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/notification-service
+    newTag: 0.0.1-SNAPSHOT
+  - name: ems/ems-frontend
+    newTag: 0.1.0

@@ -1,0 +1,22 @@
+# Domain services (identity included: the gateway routes /api/auth/** and fetches the JWKS
+# there) accept their application port from api-gateway pods only — not from the frontend, not
+# from each other and not from any other pod in or outside the namespace. Services exchange
+# events through RabbitMQ, never by calling one another, so no other path is needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: domain-services-from-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: domain-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: api-gateway
+      ports:
+        - protocol: TCP
+          port: http

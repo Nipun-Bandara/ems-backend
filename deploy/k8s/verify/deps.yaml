@@ -1,0 +1,214 @@
+# Throwaway test dependencies for verify.sh, in their own namespace. Not for any real
+# environment: no persistence, single replicas, credentials generated per run into the
+# ems-deps-credentials Secret by verify.sh.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ems-deps
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: ems-deps
+spec:
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          args: ["-c", "fsync=off", "-c", "max_connections=300"]
+          env:
+            - name: POSTGRES_USER
+              value: ems
+            - name: POSTGRES_DB
+              value: ems
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: ems-deps-credentials, key: postgres-password}
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "ems", "-d", "ems"]
+            periodSeconds: 2
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ems-deps
+spec:
+  selector: {app: postgres}
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: ems-deps
+spec:
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq}
+    spec:
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4-management
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              value: ems
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef: {name: ems-deps-credentials, key: rabbitmq-password}
+          ports:
+            - containerPort: 5672
+            - containerPort: 15672
+          readinessProbe:
+            exec:
+              command: ["rabbitmq-diagnostics", "-q", "ping"]
+            periodSeconds: 5
+            timeoutSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: ems-deps
+spec:
+  selector: {app: rabbitmq}
+  ports:
+    - name: amqp
+      port: 5672
+    - name: management
+      port: 15672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: ems-deps
+spec:
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: ems-deps
+spec:
+  selector: {app: redis}
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: ems-deps
+spec:
+  selector:
+    matchLabels: {app: minio}
+  template:
+    metadata:
+      labels: {app: minio}
+    spec:
+      containers:
+        - name: minio
+          # Same release/digest as docker-compose.yml.
+          image: dappros/minio:RELEASE.2025-09-07T16-13-09Z@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+          args: ["server", "/data"]
+          env:
+            - name: MINIO_ROOT_USER
+              value: ems_verify_minio
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: ems-deps-credentials, key: minio-password}
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            httpGet:
+              path: /minio/health/ready
+              port: 9000
+            periodSeconds: 2
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: ems-deps
+spec:
+  selector: {app: minio}
+  ports:
+    - port: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailhog
+  namespace: ems-deps
+spec:
+  selector:
+    matchLabels: {app: mailhog}
+  template:
+    metadata:
+      labels: {app: mailhog}
+    spec:
+      containers:
+        - name: mailhog
+          image: mailhog/mailhog:v1.0.1
+          ports:
+            - containerPort: 1025
+            - containerPort: 8025
+          readinessProbe:
+            tcpSocket:
+              port: 8025
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailhog
+  namespace: ems-deps
+spec:
+  selector: {app: mailhog}
+  ports:
+    - name: smtp
+      port: 1025
+    - name: http
+      port: 8025

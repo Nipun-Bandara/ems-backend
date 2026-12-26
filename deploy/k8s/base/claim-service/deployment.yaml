@@ -1,0 +1,138 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claim-service
+  labels:
+    app.kubernetes.io/name: claim-service
+    app.kubernetes.io/component: domain-service
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: claim-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: claim-service
+        app.kubernetes.io/component: domain-service
+    spec:
+      serviceAccountName: claim-service
+      automountServiceAccountToken: false
+      # Service links would inject e.g. REDIS_PORT=tcp://... for any Service named redis in the
+      # namespace, silently overriding the Spring property of the same name.
+      enableServiceLinks: false
+      # preStop (10s) + Spring's shutdown phase (20s) + margin.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: claim-service
+          image: ems/claim-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8087
+            - name: management
+              containerPort: 18087
+          envFrom:
+            - configMapRef:
+                name: ems-runtime
+            - configMapRef:
+                name: ems-endpoints
+          env:
+            - name: MANAGEMENT_PORT
+              value: "18087"
+            - name: DB_URL
+              value: "jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/claim_db?sslmode=${POSTGRES_SSLMODE}"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: claim-service-db
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: claim-service-db
+                  key: password
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: ems-rabbitmq
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ems-rabbitmq
+                  key: password
+            - name: STORAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ems-storage
+                  key: access-key
+            - name: STORAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ems-storage
+                  key: secret-key
+            - name: CLAIM_CURRENCY
+              value: "LKR"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          # Startup holds off the other two until the context, Flyway and the broker topology
+          # are up; liveness then only restarts a JVM that has genuinely broken; readiness drops
+          # the pod from its Service, including during the shutdown drain.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving while the endpoint removal reaches every kube-proxy and the gateway's
+            # connection pool, then let SIGTERM start Spring's graceful shutdown.
+            preStop:
+              exec:
+                command: ["sleep", "10"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: employee-service
+  labels:
+    app.kubernetes.io/name: employee-service
+    app.kubernetes.io/component: domain-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: employee-service
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http
+    - name: management
+      port: 18083
+      targetPort: management

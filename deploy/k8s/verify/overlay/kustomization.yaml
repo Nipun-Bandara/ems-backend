@@ -1,0 +1,63 @@
+# Disposable-cluster overlay used only by verify.sh. Points the base at the throwaway
+# dependencies in ems-deps and creates the Secrets from files verify.sh generates under .work/
+# (gitignored). Not a template for a real environment: no TLS to dependencies, shared test
+# credentials, reduced memory requests so the stack fits on a laptop.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-verify
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+configMapGenerator:
+  - name: ems-endpoints
+    behavior: merge
+    envs:
+      - endpoints.env
+  - name: ems-runtime
+    behavior: merge
+    literals:
+      - EMS_ENVIRONMENT=verify
+
+secretGenerator:
+  - name: identity-jwt
+    files:
+      - jwt-private.pem=.work/jwt-private.pem
+      - jwt-public.pem=.work/jwt-public.pem
+  - name: ems-rabbitmq
+    envs:
+      - .work/rabbitmq.env
+  - name: ems-storage
+    envs:
+      - .work/storage.env
+  - name: identity-service-db
+    envs: [.work/db.env]
+  - name: employee-service-db
+    envs: [.work/db.env]
+  - name: org-service-db
+    envs: [.work/db.env]
+  - name: leave-service-db
+    envs: [.work/db.env]
+  - name: timesheet-service-db
+    envs: [.work/db.env]
+  - name: claim-service-db
+    envs: [.work/db.env]
+  - name: recruitment-service-db
+    envs: [.work/db.env]
+  - name: engagement-service-db
+    envs: [.work/db.env]
+  - name: document-service-db
+    envs: [.work/db.env]
+  - name: notification-service-db
+    envs: [.work/db.env]
+
+patches:
+  # Fit on a single kind node: lower the scheduling request, keep the production limit.
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component in (gateway,domain-service)
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
