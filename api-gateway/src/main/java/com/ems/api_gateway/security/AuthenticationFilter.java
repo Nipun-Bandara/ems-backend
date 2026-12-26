@@ -1,12 +1,16 @@
 package com.ems.api_gateway.security;
 
+import com.ems.common.error.ErrorResponse;
 import com.ems.common.error.ErrorResponseWriter;
+import com.nimbusds.jose.KeySourceException;
+import com.nimbusds.jose.jwk.source.RateLimitReachedException;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -14,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -83,6 +88,29 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         JWTClaimsSet claims;
         try {
             claims = jwtTokenValidator.validate(authHeader.substring(BEARER_PREFIX.length()));
+        } catch (RateLimitReachedException e) {
+            if (jwtTokenValidator.keySetAvailable()) {
+                // The key set was fetched recently and does not hold this token's key id, and
+                // refetching again is rate limited: the token is simply not ours.
+                log.debug("Rejecting {} {}: unknown key id", request.getMethod(), request.getRequestURI());
+                unauthorized(request, response, "Unauthorized: Invalid Token");
+            } else {
+                // The last fetch failed and the next is not allowed yet: no keys to check with.
+                authUnavailable(request, response);
+            }
+            return;
+        } catch (KeySourceException e) {
+            // identity-service's key set could not be fetched (down, slow past the JWKS
+            // timeouts, or the in-flight refresh did not finish), so this token cannot be
+            // checked. Fail closed — the request never reaches a service — but say so with a
+            // 503, so a client retries instead of treating a valid session as signed out.
+            log.warn(
+                    "Cannot validate tokens for {} {}: key set unavailable ({})",
+                    request.getMethod(),
+                    request.getRequestURI(),
+                    e.getClass().getSimpleName());
+            authUnavailable(request, response);
+            return;
         } catch (Exception e) {
             log.debug("Rejecting {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
             unauthorized(request, response, "Unauthorized: Invalid Token");
@@ -128,6 +156,24 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             return null;
         }
         return roles == null || roles.isEmpty() ? null : String.join(",", roles);
+    }
+
+    /** Code a client can branch on: retry later, do not sign the user out. */
+    static final String AUTH_UNAVAILABLE = "auth_unavailable";
+
+    private void authUnavailable(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+        response.setHeader(HttpHeaders.RETRY_AFTER, "5");
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8);
+        objectMapper.writeValue(
+                response.getWriter(),
+                ErrorResponse.of(
+                        HttpStatus.SERVICE_UNAVAILABLE.value(),
+                        "Service Unavailable",
+                        "Sign-in could not be checked right now. Try again shortly.",
+                        request.getRequestURI(),
+                        AUTH_UNAVAILABLE));
     }
 
     private void unauthorized(HttpServletRequest request, HttpServletResponse response, String message)

@@ -14,6 +14,21 @@
     <name>document-service</name>
 
     <dependencies>
+        <!-- Circuit breaker and bulkhead around the AI provider call (docs/resilience.md). Core modules
+             only, used programmatically: version from the Spring Cloud BOM (2.3.0). No Spring Boot
+             starter, AOP or Resilience4j retry. -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-circuitbreaker</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-bulkhead</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-micrometer</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.ems</groupId>
             <artifactId>ems-common</artifactId>

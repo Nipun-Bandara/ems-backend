@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.ems.document_service.employee.EmployeeProjection;
+import com.ems.document_service.letter.generation.GenerationConfig;
 import com.ems.document_service.letter.generation.GenerationWorker;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -62,7 +63,8 @@ import tools.jackson.databind.json.JsonMapper;
             "ems.letters.generation.retry-backoff=0s",
             "ems.letters.generation.ai.enabled=true",
             "ems.letters.generation.ai.model=claude-opus-5-6",
-            "ems.letters.generation.ai.api-key=" + LetterGenerationIntegrationTest.KEY
+            "ems.letters.generation.ai.api-key=" + LetterGenerationIntegrationTest.KEY,
+            "ems.letters.generation.ai.circuit.open-wait=1s"
         })
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
@@ -173,8 +175,12 @@ class LetterGenerationIntegrationTest {
         return r.header("X-User-Id", String.valueOf(user)).header("X-User-Roles", role);
     }
 
+    @Autowired
+    GenerationConfig.AiDrafting ai;
+
     @BeforeEach
     void reset() {
+        ai.generator().orElseThrow().circuit().reset();
         MODE.set("ok");
         SEEN_BODIES.clear();
         SEEN_KEYS.clear();
@@ -329,6 +335,62 @@ class LetterGenerationIntegrationTest {
         assertThat(worker.runOnce()).isEqualTo(1);
         assertThat(overview(id).get("status").asString()).isEqualTo("DRAFT_READY");
         assertThat(output.getAll()).contains("failed: timeout").doesNotContain(KEY);
+    }
+
+    @Test
+    void slowProviderOpensTheBreakerThenJobsFailFastAndRecoverWithOneDraft() throws Exception {
+        var breaker = ai.generator().orElseThrow().circuit();
+        MODE.set("slow"); // the stub answers after 4s; the budget per attempt is 1.5s
+
+        // Two requests, two attempts each: four timeouts open the breaker (minimum 4 calls).
+        String first = approvedRequest();
+        String second = approvedRequest();
+        call(generate(first, 1, "AI", 7), 202);
+        call(generate(second, 1, "AI", 7), 202);
+        long start = System.nanoTime();
+        assertThat(worker.runOnce()).isEqualTo(4);
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        assertThat(millis).as("each attempt cut off at the 1.5s budget").isLessThan(4 * 1_500 + 1_500);
+        assertThat(overview(first).get("jobs").get(0).get("lastError").asString())
+                .startsWith("timeout:");
+        // The last attempt may still be finishing on the generator's thread when the worker
+        // gives up; its timeout is what tips the breaker.
+        await(() -> breaker.getState() == io.github.resilience4j.circuitbreaker.CircuitBreaker.State.OPEN);
+
+        // While open: no call reaches the provider, the attempt fails at once and the job
+        // ends GENERATION_FAILED with a code HR can act on.
+        int callsBefore = SEEN_BODIES.size();
+        String third = approvedRequest();
+        call(generate(third, 1, "AI", 7), 202);
+        start = System.nanoTime();
+        assertThat(worker.runOnce()).isEqualTo(2);
+        assertThat((System.nanoTime() - start) / 1_000_000)
+                .as("refused, not waited out")
+                .isLessThan(1_000);
+        JsonNode refused = overview(third);
+        assertThat(refused.get("status").asString()).isEqualTo("GENERATION_FAILED");
+        assertThat(refused.get("jobs").get(0).get("lastError").asString()).startsWith("provider_circuit_open:");
+        assertThat(SEEN_BODIES).hasSize(callsBefore);
+
+        // Provider back, wait over: HR retries, the trial call succeeds and closes the breaker,
+        // and the request has exactly one draft.
+        MODE.set("ok");
+        Thread.sleep(1_100);
+        long version = refused.get("requestVersion").asLong();
+        call(generate(third, version, "AI", 7), 202);
+        assertThat(worker.runOnce()).isEqualTo(1);
+        JsonNode ready = overview(third);
+        assertThat(ready.get("status").asString()).isEqualTo("DRAFT_READY");
+        assertThat(ready.get("drafts").size()).isEqualTo(1);
+        assertThat(breaker.getState()).isEqualTo(io.github.resilience4j.circuitbreaker.CircuitBreaker.State.CLOSED);
+    }
+
+    static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) throw new AssertionError("condition not met in 5s");
+            Thread.sleep(50);
+        }
     }
 
     @Test

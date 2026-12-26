@@ -32,7 +32,9 @@ public class GenerationConfig {
     }
 
     @Bean
-    AiDrafting aiDrafting(GenerationProperties props) {
+    AiDrafting aiDrafting(
+            GenerationProperties props,
+            org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meters) {
         var ai = props.ai();
         if (!ai.enabled()) return new AiDrafting(null);
         if (!"anthropic".equals(ai.provider())) {
@@ -44,6 +46,25 @@ public class GenerationConfig {
             return new AiDrafting(null);
         }
         log.info("AI letter drafting is available: provider={}, model={}", ai.provider(), ai.model());
-        return new AiDrafting(new AnthropicDraftGenerator(props));
+        var c = ai.circuit();
+        var breakers = io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry.of(
+                io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.custom()
+                        .slidingWindowType(
+                                io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.SlidingWindowType
+                                        .COUNT_BASED)
+                        .slidingWindowSize(c.slidingWindowSize())
+                        .minimumNumberOfCalls(c.minimumCalls())
+                        .failureRateThreshold(c.failureRateThreshold())
+                        .waitDurationInOpenState(c.openWait())
+                        .permittedNumberOfCallsInHalfOpenState(c.halfOpenCalls())
+                        .build());
+        var registry = meters.getIfAvailable();
+        if (registry != null) {
+            // resilience4j_circuitbreaker_*, tagged name="ai-provider".
+            io.github.resilience4j.micrometer.tagged.TaggedCircuitBreakerMetrics.ofCircuitBreakerRegistry(breakers)
+                    .bindTo(registry);
+        }
+        return new AiDrafting(
+                new AnthropicDraftGenerator(props, breakers.circuitBreaker(AnthropicDraftGenerator.CIRCUIT)));
     }
 }

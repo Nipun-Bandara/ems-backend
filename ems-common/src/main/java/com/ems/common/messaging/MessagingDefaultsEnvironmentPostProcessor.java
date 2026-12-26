@@ -14,6 +14,10 @@ import org.springframework.core.env.MapPropertySource;
  * Boot reads before any bean exists. Defaulting them here keeps the setting with the rest
  * of the topology instead of copied into every service's {@code application.yml}.
  *
+ * <p>Also bounds how long opening a broker connection may take. Spring AMQP's default is 60s,
+ * and the outbox poller publishes on the shared scheduler thread: against a broker that drops
+ * packets instead of refusing them, every row tried would hold that thread for a minute.
+ *
  * <p>Added last, so anything a service or a test sets explicitly still wins.
  */
 public class MessagingDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor {
@@ -24,7 +28,8 @@ public class MessagingDefaultsEnvironmentPostProcessor implements EnvironmentPos
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         Map<String, Object> defaults = Map.of(
                 "spring.rabbitmq.publisher-confirm-type", "correlated",
-                "spring.rabbitmq.publisher-returns", "true");
+                "spring.rabbitmq.publisher-returns", "true",
+                "spring.rabbitmq.connection-timeout", "5s");
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
     }
 }

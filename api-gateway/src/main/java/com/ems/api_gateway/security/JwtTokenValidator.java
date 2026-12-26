@@ -7,6 +7,8 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
+import com.nimbusds.jose.util.health.HealthStatus;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
@@ -34,15 +36,40 @@ public class JwtTokenValidator {
     private static final Duration CACHE_TIME_TO_LIVE = Duration.ofMinutes(5);
     /** How long a request waits for another thread's in-flight refresh before fetching itself. */
     private static final Duration CACHE_REFRESH_TIMEOUT = Duration.ofSeconds(15);
-    /** Floor on the interval between refetches triggered by an unknown key id. */
-    private static final Duration UNKNOWN_KID_REFRESH_INTERVAL = Duration.ofSeconds(30);
+    /**
+     * Bounds on one key set fetch. These equal Nimbus's defaults; they are spelled out so the
+     * budget is visible and does not move with a library upgrade. A fetch that exceeds them
+     * fails, and the token is rejected (503 auth_unavailable), never accepted.
+     */
+    static final Duration JWKS_CONNECT_TIMEOUT = Duration.ofMillis(500);
+
+    static final Duration JWKS_READ_TIMEOUT = Duration.ofMillis(500);
+    /** A key set is a handful of public keys; anything larger is not identity-service's. */
+    private static final int JWKS_SIZE_LIMIT_BYTES = 50 * 1024;
 
     private final ConfigurableJWTProcessor<SecurityContext> jwtProcessor;
 
-    public JwtTokenValidator(@Value("${app.security.jwt.jwks-uri}") String jwksUri) throws MalformedURLException {
-        JWKSource<SecurityContext> jwkSource = JWKSourceBuilder.<SecurityContext>create(toUrl(jwksUri))
+    /** Outcome of the most recent key set fetch; null until the first one. */
+    private volatile HealthStatus lastFetch;
+
+    /**
+     * @param refreshMinInterval floor on the interval between key set fetches, including the
+     *     refetch an unknown key id triggers ({@code app.security.jwt.refresh-min-interval},
+     *     30s), so a flood of such tokens cannot become a flood of requests to identity-service
+     */
+    public JwtTokenValidator(
+            @Value("${app.security.jwt.jwks-uri}") String jwksUri,
+            @Value("${app.security.jwt.refresh-min-interval:30s}") Duration refreshMinInterval)
+            throws MalformedURLException {
+        JWKSource<SecurityContext> jwkSource = JWKSourceBuilder.<SecurityContext>create(
+                        toUrl(jwksUri),
+                        new DefaultResourceRetriever(
+                                (int) JWKS_CONNECT_TIMEOUT.toMillis(),
+                                (int) JWKS_READ_TIMEOUT.toMillis(),
+                                JWKS_SIZE_LIMIT_BYTES))
                 .cache(CACHE_TIME_TO_LIVE.toMillis(), CACHE_REFRESH_TIMEOUT.toMillis())
-                .rateLimited(UNKNOWN_KID_REFRESH_INTERVAL.toMillis())
+                .rateLimited(refreshMinInterval.toMillis())
+                .healthReporting(report -> lastFetch = report.getHealthStatus())
                 .build();
 
         DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
@@ -62,6 +89,16 @@ public class JwtTokenValidator {
      */
     public JWTClaimsSet validate(String token) throws ParseException, BadJOSEException, JOSEException {
         return jwtProcessor.process(token, null);
+    }
+
+    /**
+     * Whether the key set is in hand: the last fetch succeeded. When it did, a token whose key
+     * cannot be found is simply not one of ours (401). When it did not, nothing can be checked
+     * until a fetch works again (503), and the refetch rate limit must not turn that into a
+     * verdict on the token.
+     */
+    public boolean keySetAvailable() {
+        return lastFetch == HealthStatus.HEALTHY;
     }
 
     private static URL toUrl(String jwksUri) throws MalformedURLException {

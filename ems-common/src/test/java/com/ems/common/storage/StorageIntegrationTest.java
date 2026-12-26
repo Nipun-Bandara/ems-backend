@@ -23,7 +23,8 @@ class StorageIntegrationTest {
                 "ems_minio",
                 "ems_local_dev",
                 true,
-                List.of("http://localhost:3000"));
+                List.of("http://localhost:3000"),
+                StorageProperties.Http.defaults());
         var credentials = config.storageCredentials(properties);
         try (var client = config.storageClient(properties, credentials);
                 var signer = config.storagePresigner(properties, credentials)) {

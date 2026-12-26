@@ -20,6 +20,13 @@
             <artifactId>s3</artifactId>
             <version>2.25.16</version>
         </dependency>
+        <!-- The S3 SDK's synchronous HTTP client, declared at compile scope (s3 pulls it in at
+             runtime only) so StorageAutoConfiguration can set its timeouts and pool size. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache-client</artifactId>
+            <version>2.25.16</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-web</artifactId>
