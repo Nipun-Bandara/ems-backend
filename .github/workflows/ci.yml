@@ -24,7 +24,14 @@ jobs:
       notification: ${{ steps.filter.outputs.notification }}
       org: ${{ steps.filter.outputs.org }}
       employee: ${{ steps.filter.outputs.employee }}
+      leave: ${{ steps.filter.outputs.leave }}
+      timesheet: ${{ steps.filter.outputs.timesheet }}
+      claim: ${{ steps.filter.outputs.claim }}
+      recruitment: ${{ steps.filter.outputs.recruitment }}
+      engagement: ${{ steps.filter.outputs.engagement }}
+      document: ${{ steps.filter.outputs.document }}
       common: ${{ steps.filter.outputs.common }}
+      contracts: ${{ steps.filter.outputs.contracts }}
       root: ${{ steps.filter.outputs.root }}
     steps:
       - uses: actions/checkout@v4
@@ -43,12 +50,48 @@ jobs:
               - 'org-service/**'
             employee:
               - 'employee-service/**'
+              - 'docs/openapi/**'
+            leave:
+              - 'leave-service/**'
+            timesheet:
+              - 'timesheet-service/**'
+            claim:
+              - 'claim-service/**'
+            recruitment:
+              - 'recruitment-service/**'
+            engagement:
+              - 'engagement-service/**'
+            document:
+              - 'document-service/**'
             common:
               - 'ems-common/**'
+            # Shared event schemas, fixtures and consumer expectations: every producer and
+            # consumer test reads them, so a change rebuilds everything.
+            contracts:
+              - 'contracts/**'
             root:
               - 'pom.xml'
               - '.editorconfig'
               - '.github/workflows/**'
+
+  # Cheap and Docker-free, so it runs on every PR whatever changed: every checked-in contract
+  # parses, every event fixture validates, and every field a consumer (a service or the
+  # frontend, contracts/consumers/*.json) reads is still declared, required and typed.
+  # Provider and consumer tests that need a database run in the build job (docs/contracts.md).
+  contracts:
+    name: Contract catalogue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Contract catalogue
+        run: mvn -B test -pl ems-common -Dtest=ContractCatalogTest -Dsurefire.failIfNoSpecifiedTests=false -Dspotless.check.skip=true
 
   build:
     name: Build and verify
@@ -63,8 +106,8 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      # ems-common is a dependency of every service, so a change to it — or to
-      # anything at the root — has to rebuild the whole reactor. Otherwise the
+      # ems-common is a dependency of every service, so a change to it — to the
+      # shared contracts, or to anything at the root — has to rebuild the whole reactor. Otherwise the
       # reactor is ems-common plus whichever services the PR touched.
       - name: Select reactor
         id: reactor
@@ -74,10 +117,17 @@ jobs:
           NOTIFICATION: ${{ needs.changes.outputs.notification }}
           ORG: ${{ needs.changes.outputs.org }}
           EMPLOYEE: ${{ needs.changes.outputs.employee }}
+          LEAVE: ${{ needs.changes.outputs.leave }}
+          TIMESHEET: ${{ needs.changes.outputs.timesheet }}
+          CLAIM: ${{ needs.changes.outputs.claim }}
+          RECRUITMENT: ${{ needs.changes.outputs.recruitment }}
+          ENGAGEMENT: ${{ needs.changes.outputs.engagement }}
+          DOCUMENT: ${{ needs.changes.outputs.document }}
           COMMON: ${{ needs.changes.outputs.common }}
+          CONTRACTS: ${{ needs.changes.outputs.contracts }}
           ROOT: ${{ needs.changes.outputs.root }}
         run: |
-          if [ "$ROOT" = "true" ] || [ "$COMMON" = "true" ]; then
+          if [ "$ROOT" = "true" ] || [ "$COMMON" = "true" ] || [ "$CONTRACTS" = "true" ]; then
             scope="all modules"
             args=""
           else
@@ -89,7 +139,12 @@ jobs:
             if [ "$NOTIFICATION" = "true" ]; then modules="$modules,notification-service"; fi
             if [ "$ORG" = "true" ]; then modules="$modules,org-service"; fi
             if [ "$EMPLOYEE" = "true" ]; then modules="$modules,employee-service"; fi
-
+            if [ "$LEAVE" = "true" ]; then modules="$modules,leave-service"; fi
+            if [ "$TIMESHEET" = "true" ]; then modules="$modules,timesheet-service"; fi
+            if [ "$CLAIM" = "true" ]; then modules="$modules,claim-service"; fi
+            if [ "$RECRUITMENT" = "true" ]; then modules="$modules,recruitment-service"; fi
+            if [ "$ENGAGEMENT" = "true" ]; then modules="$modules,engagement-service"; fi
+            if [ "$DOCUMENT" = "true" ]; then modules="$modules,document-service"; fi
             if [ -z "$modules" ]; then
               scope="nothing"
               args=""

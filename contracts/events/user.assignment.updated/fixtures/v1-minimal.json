@@ -1,0 +1,10 @@
+{
+  "eventId": "33333333-3333-4333-8333-333333333301",
+  "type": "user.assignment.updated",
+  "occurredAt": "2026-03-01T09:15:30.123456Z",
+  "payload": {
+    "userId": 42,
+    "departmentId": 5,
+    "assignedAt": "2026-03-01T09:15:30.123Z"
+  }
+}

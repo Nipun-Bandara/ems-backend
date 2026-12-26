@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ems.local/events/user.assignment.updated/v1.schema.json",
+  "title": "user.assignment.updated v1 (profile assignment)",
+  "description": "Published by identity-service (UserServiceImpl, DepartmentProjectionHandler) as UserAssignmentUpdatedPayload. A null departmentId means unassigned. Consumers: employee-service EmployeeProfileHandler (whole record), leave-service EmployeeProjectionHandler, document-service EmployeeEventHandler, claim-service and timesheet-service ProjectionHandler (userId, departmentId, assignedAt).",
+  "allOf": [{ "$ref": "../envelope.v1.schema.json" }],
+  "properties": {
+    "type": { "const": "user.assignment.updated" },
+    "payload": {
+      "type": "object",
+      "required": ["userId", "departmentId", "assignedAt"],
+      "properties": {
+        "userId": { "type": "integer", "minimum": 1 },
+        "departmentId": { "type": ["integer", "null"], "minimum": 1 },
+        "assignedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

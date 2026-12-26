@@ -1,0 +1,17 @@
+{
+  "consumer": "employee-service EmployeeProfileHandler (@IdempotentConsumer employee.user-assignment-updated)",
+  "events": {
+    "user.assignment.updated": {
+      "version": 1,
+      "reads": {
+        "/eventId": "uuid",
+        "/type": "string",
+        "/occurredAt": "date-time",
+        "/payload/userId": "integer",
+        "/payload/departmentId": "integer|null",
+        "/payload/assignedAt": "date-time"
+      }
+    }
+  },
+  "verifiedBy": "employee-service/src/test/java/com/ems/employee_service/messaging/AssignmentConsumerContractTest.java"
+}

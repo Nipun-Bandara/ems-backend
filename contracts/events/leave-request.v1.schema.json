@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.ems.local/events/leave-request.v1.schema.json",
+  "title": "Leave request snapshot v1 (leave-service RequestModels.LeaveRequest)",
+  "description": "Carried as payload.request by leave.approved and leave.balance.restored. engagement-service's DashboardProjector reads id, employeeId, approverId, status, version, typeId, startDate, endDate, dayFraction, calculatedDays; notification-service's InboxConsumer reads startDate and endDate.",
+  "type": "object",
+  "required": ["id", "employeeId", "typeId", "approverId", "startDate", "endDate", "dayFraction", "calculatedDays", "status", "version"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "employeeId": { "type": "integer", "minimum": 1 },
+    "typeId": { "type": "string", "format": "uuid" },
+    "entitlementId": { "type": "string", "format": "uuid" },
+    "approverId": { "type": "integer", "minimum": 1 },
+    "startDate": { "type": "string", "format": "date" },
+    "endDate": { "type": "string", "format": "date" },
+    "dayFraction": { "enum": ["FULL", "HALF"] },
+    "calculatedDays": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$" },
+    "reason": { "type": ["string", "null"] },
+    "status": { "enum": ["PENDING", "APPROVAL_IN_PROGRESS", "APPROVED", "REJECTED", "CANCELLED", "APPROVAL_FAILED"] },
+    "version": { "type": "integer", "minimum": 0 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}
