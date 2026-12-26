@@ -1,11 +1,11 @@
 package com.ems.notification_service.leave;
 
+import com.ems.notification_service.mail.GuardedMailSender;
 import com.ems.notification_service.mail.TemplateRenderer;
 import jakarta.mail.internet.MimeMessage;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -15,13 +15,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class LeaveNotificationDelivery {
     private final JdbcTemplate jdbc;
-    private final JavaMailSender sender;
+    private final GuardedMailSender sender;
     private final String from;
     private final TransactionTemplate transaction;
 
     public LeaveNotificationDelivery(
             JdbcTemplate jdbc,
-            JavaMailSender sender,
+            GuardedMailSender sender,
             PlatformTransactionManager manager,
             @Value("${app.mail.from}") String from) {
         this.jdbc = jdbc;

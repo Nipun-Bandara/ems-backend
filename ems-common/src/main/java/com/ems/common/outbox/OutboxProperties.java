@@ -30,12 +30,32 @@ public class OutboxProperties {
     /** Ceiling on the wait, so a long outage does not push a row hours into the future. */
     private Duration backoffMax = Duration.ofMinutes(5);
 
+    /** Fraction of each wait that may be taken off at random, so failed rows spread out. */
+    private double backoffJitter = 0.2;
+
     /**
      * When a row that has just failed for the {@code attempts}th time may be tried again.
      */
     Instant nextAttemptAfter(int attempts, Instant from) {
         double millis = backoffInitial.toMillis() * Math.pow(backoffMultiplier, Math.max(0, attempts - 1));
-        return from.plusMillis((long) Math.min(millis, backoffMax.toMillis()));
+        double capped = Math.min(millis, backoffMax.toMillis());
+        // Rows that failed together (a broker outage fails the whole batch) would otherwise all
+        // come due in the same instant when it returns. Jitter only shortens the wait, so the
+        // ceiling and the attempt count still bound the total.
+        double factor = 1.0
+                - backoffJitter
+                        * java.util.concurrent.ThreadLocalRandom.current().nextDouble();
+        return from.plusMillis((long) (capped * factor));
+    }
+
+    public double getBackoffJitter() {
+        return backoffJitter;
+    }
+
+    public void setBackoffJitter(double backoffJitter) {
+        if (backoffJitter < 0 || backoffJitter > 1)
+            throw new IllegalArgumentException("ems.outbox.backoff-jitter must be between 0 and 1");
+        this.backoffJitter = backoffJitter;
     }
 
     public int getBatchSize() {

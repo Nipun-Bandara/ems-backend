@@ -93,15 +93,35 @@ public class OutboxPoller {
         }
 
         int sent = 0;
+        int tried = 0;
         for (OutboxEvent event : due) {
-            if (publish(event)) {
+            tried++;
+            Outcome outcome = publish(event);
+            if (outcome == Outcome.SENT) {
                 sent++;
+            } else if (outcome == Outcome.BROKER_UNREACHABLE) {
+                // No connection could be opened, so every other row would fail the same way,
+                // each after its own connect timeout. Stop here: the failed row has backed
+                // off, the rest are left untouched (attempts unchanged) for the next pass.
+                // During an outage that is one connection attempt per poll interval per
+                // instance, however many rows are waiting.
+                break;
             }
+        }
+        if (tried < due.size()) {
+            log.warn("Broker unreachable; left {} claimed outbox events for the next pass", due.size() - tried);
         }
         log.debug("Outbox pass published {} of {} claimed events", sent, due.size());
     }
 
-    private boolean publish(OutboxEvent event) {
+    private enum Outcome {
+        SENT,
+        FAILED,
+        /** No connection to the broker could be opened (refused, unroutable or handshake timed out). */
+        BROKER_UNREACHABLE
+    }
+
+    private Outcome publish(OutboxEvent event) {
         Instant now = Instant.now();
         try {
             // The poller runs on a scheduler thread with an empty MDC and no span, so both
@@ -119,7 +139,7 @@ public class OutboxPoller {
                             }));
             event.markSent(now);
             count(event, "sent");
-            return true;
+            return Outcome.SENT;
         } catch (RuntimeException ex) {
             count(event, "failed");
             event.markFailed(properties.nextAttemptAfter(event.getAttempts() + 1, now));
@@ -131,7 +151,12 @@ public class OutboxPoller {
                     properties.getMaxAttempts(),
                     event.getNextAttemptAt(),
                     ex);
-            return false;
+            // Refused or unroutable (connect), or accepted but never answering the handshake
+            // (timeout): either way no connection was opened.
+            return ex instanceof org.springframework.amqp.AmqpConnectException
+                            || ex instanceof org.springframework.amqp.AmqpTimeoutException
+                    ? Outcome.BROKER_UNREACHABLE
+                    : Outcome.FAILED;
         }
     }
 

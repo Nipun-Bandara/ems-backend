@@ -23,7 +23,12 @@ class TimesheetNotificationDeliveryTest {
         var sender = mock(JavaMailSender.class);
         UUID workflow = fixture(jdbc, sender);
         var message = sender.createMimeMessage();
-        new TimesheetNotificationDelivery(jdbc, sender, manager(), "no-reply@example.test").recover();
+        new TimesheetNotificationDelivery(
+                        jdbc,
+                        new com.ems.notification_service.mail.GuardedMailSender(sender),
+                        manager(),
+                        "no-reply@example.test")
+                .recover();
         verify(sender).send(message);
         assertThat(message.getMessageID()).isEqualTo("<timesheet-" + workflow + "@ems.local>");
         var bytes = new ByteArrayOutputStream();
@@ -39,7 +44,12 @@ class TimesheetNotificationDeliveryTest {
         var sender = mock(JavaMailSender.class);
         UUID workflow = fixture(jdbc, sender);
         doThrow(new MailSendException("SMTP offline")).when(sender).send(any(MimeMessage.class));
-        new TimesheetNotificationDelivery(jdbc, sender, manager(), "no-reply@example.test").recover();
+        new TimesheetNotificationDelivery(
+                        jdbc,
+                        new com.ems.notification_service.mail.GuardedMailSender(sender),
+                        manager(),
+                        "no-reply@example.test")
+                .recover();
         verify(jdbc).update(contains("next_attempt=now()"), eq("MailSendException"), eq(workflow));
         verify(jdbc, never()).update(contains("SET sent_at=now()"), any(UUID.class));
     }

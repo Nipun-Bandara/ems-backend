@@ -36,11 +36,26 @@ public record GenerationProperties(
             @DefaultValue("") String baseUrl,
             @DefaultValue("4000") long maxTokens,
             /** Send the employee's purpose text (as untrusted data) to tailor the wording. */
-            @DefaultValue("true") boolean sharePurpose) {
+            @DefaultValue("true") boolean sharePurpose,
+            @DefaultValue Circuit circuit) {
 
         public boolean usable() {
             return enabled && apiKey != null && !apiKey.isBlank();
         }
+
+        /**
+         * Circuit breaker on provider calls ({@code ai.circuit.*}, docs/resilience.md). Only
+         * failures that say the provider is unwell count: timeouts, unreachable, HTTP errors
+         * (429, 5xx and other non-auth statuses).
+         * While open, attempts fail at once with {@code provider_circuit_open} (retryable, so the
+         * job backs off as for any other failure) instead of each waiting out {@code timeout}.
+         */
+        public record Circuit(
+                @DefaultValue("50") float failureRateThreshold,
+                @DefaultValue("10") int slidingWindowSize,
+                @DefaultValue("4") int minimumCalls,
+                @DefaultValue("60s") Duration openWait,
+                @DefaultValue("1") int halfOpenCalls) {}
 
         @Override
         public String toString() {

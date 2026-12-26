@@ -1,6 +1,15 @@
 spring:
   application:
     name: api-gateway
+  http:
+    clients:
+      # The proxy's client to every downstream service (docs/resilience.md). Without these a
+      # service that accepts a connection and never answers holds a gateway request thread
+      # for as long as the client waits, which by default is indefinitely. Nothing EMS serves
+      # through the gateway is long-running: uploads and downloads go straight to storage via
+      # signed URLs, and slow work (letter drafting, PDF rendering) is queued and polled.
+      connect-timeout: ${GATEWAY_CONNECT_TIMEOUT:2s}
+      read-timeout: ${GATEWAY_READ_TIMEOUT:30s}
   profiles:
     active: development
   data:
@@ -9,6 +18,11 @@ spring:
       # two variables; only their values differ per environment.
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # The rate limiter fails open when Redis errors (RateLimitingFilter), but only once the
+      # client gives up: Lettuce's defaults are a 10s connect and a 60s command timeout, paid
+      # by every request while Redis is unreachable.
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:500ms}
+      timeout: ${REDIS_TIMEOUT:500ms}
 
 server:
   port: 8080
