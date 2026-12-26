@@ -1,0 +1,32 @@
+# Caps what the development namespace can claim, so one environment cannot starve another on a
+# shared cluster. No PersistentVolumeClaims, LoadBalancers or NodePorts: EMS keeps no local
+# data, and the only way in is the shared ingress controller.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ems-quota
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.memory: 16Gi
+    pods: "40"
+    persistentvolumeclaims: "0"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+---
+# Defaults for any container that states no resources (debug pods, jobs), which the quota
+# would otherwise reject outright.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: ems-defaults
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: 500m
+        memory: 256Mi

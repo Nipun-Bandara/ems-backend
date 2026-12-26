@@ -1,0 +1,33 @@
+# Replaces the base's open entry-point rules (strategic merge replaces the ingress list).
+#
+# The frontend is the only public entry point: it accepts traffic only from the ingress
+# controller's namespace, which must carry the label ems.io/ingress-controller=true.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ems-frontend-ingress
+spec:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              ems.io/ingress-controller: "true"
+      ports:
+        - protocol: TCP
+          port: http
+---
+# The gateway has no public route in any environment: browsers reach the API only through the
+# frontend's BFF (app/api/[...path]), which runs server-side in the frontend pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-gateway-ingress
+spec:
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ems-frontend
+      ports:
+        - protocol: TCP
+          port: http

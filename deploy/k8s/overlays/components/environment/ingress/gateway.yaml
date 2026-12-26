@@ -1,0 +1,78 @@
+# HTTPS entry point: a Gateway API Gateway served by Traefik (docs/deployment.md). Hostnames
+# come from PUBLIC_HOST; TLS is terminated with the certificate in Secret ems-tls, which the
+# platform (cert-manager or the secret store) provisions in the namespace.
+#
+# Ports are Traefik's entry points (web :8000, websecure :8443), which is how Traefik maps
+# Gateway listeners; its Service publishes them on 80/443.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ems
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 8443
+      hostname: PUBLIC_HOST
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: ems-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http
+      protocol: HTTP
+      port: 8000
+      hostname: PUBLIC_HOST
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+# Everything on the public host goes to the frontend; browser API calls reach the gateway only
+# through the BFF. There is deliberately no route to api-gateway, management ports or any
+# domain service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ems-frontend
+spec:
+  parentRefs:
+    - name: ems
+      sectionName: https
+  hostnames:
+    - PUBLIC_HOST
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Strict-Transport-Security
+                value: "max-age=31536000"
+      backendRefs:
+        - name: ems-frontend
+          port: 3000
+---
+# Plain HTTP only redirects. The session cookies are Secure, so a session never works over it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ems-https-redirect
+spec:
+  parentRefs:
+    - name: ems
+      sectionName: http
+  hostnames:
+    - PUBLIC_HOST
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

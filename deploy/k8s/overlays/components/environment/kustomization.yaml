@@ -1,0 +1,13 @@
+# Shared by every environment overlay: what must be true of any EMS environment, whatever its
+# hosts and sizes. Environment-specific values stay in the overlay.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - network-policies/egress.yaml
+  - network-policies/egress-dependencies.yaml
+  - ingress/gateway.yaml
+
+patches:
+  - path: database-per-environment.yaml
+  - path: network-policies/ingress-entrypoints.yaml
