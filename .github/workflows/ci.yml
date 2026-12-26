@@ -175,3 +175,83 @@ jobs:
       - name: No Java modules touched
         if: steps.reactor.outputs.skip == 'true'
         run: echo "No module sources changed — nothing to build."
+
+  # Browser end-to-end suite: this backend, the frontend and the e2e tooling that lives with it
+  # (docs/testing.md). PRs into development run the @smoke suite on the core services; PRs into
+  # staging or main run the full suite on every service, the release gate. Only failures keep
+  # traces, screenshots, video and service logs, for a week.
+  e2e:
+    name: End-to-end (${{ (github.base_ref == 'staging' || github.base_ref == 'main') && 'full' || 'smoke' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: .ems-frontend
+    env:
+      EMS_BACKEND_DIR: ${{ github.workspace }}
+      E2E_SERVICES: ${{ (github.base_ref == 'staging' || github.base_ref == 'main') && 'all' || 'core' }}
+      E2E_GREP: ${{ (github.base_ref == 'staging' || github.base_ref == 'main') && '' || '@smoke' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The frontend branch of the same name when there is one (paired changes), else development.
+      - name: Pick frontend ref
+        id: frontend
+        working-directory: .
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/Nipun-Bandara/ems-frontend.git "$HEAD_REF" >/dev/null; then
+            echo "ref=$HEAD_REF" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=development" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out frontend
+        uses: actions/checkout@v4
+        with:
+          repository: Nipun-Bandara/ems-frontend
+          ref: ${{ steps.frontend.outputs.ref }}
+          path: .ems-frontend
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: .ems-frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build backend services
+        run: npm run e2e:build
+
+      - name: Start the disposable e2e stack
+        run: npm run e2e:up
+
+      - name: Run browser tests
+        run: npx playwright test ${E2E_GREP:+--grep "$E2E_GREP"}
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-${{ github.run_attempt }}
+          path: |
+            .ems-frontend/playwright-report/
+            .ems-frontend/test-results/
+            .ems-frontend/e2e/.stack/logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stop the e2e stack
+        if: always()
+        run: npm run e2e:down

@@ -1,0 +1,93 @@
+# Disposable infrastructure for the browser end-to-end suite (docs/testing.md).
+#
+# Isolated from the development stack in docker-compose.yml on purpose:
+#   - its own project (ems-e2e), container names and network;
+#   - its own host ports, bound to 127.0.0.1 only;
+#   - no volumes: every store lives in tmpfs, so `down` discards all of it.
+#
+# The e2e reset tooling (ems-frontend/e2e/stack) only ever talks to containers
+# named ems-e2e-*, and refuses to reset unless the ems_e2e_guard database that
+# db/init.sql creates is present. Nothing here is a secret.
+
+name: ems-e2e
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: ems-e2e-postgres
+    environment:
+      POSTGRES_USER: ems
+      POSTGRES_PASSWORD: ems_e2e
+      POSTGRES_DB: ems
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=300"]
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ems -d ems_e2e_guard"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: ems-e2e-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ems
+      RABBITMQ_DEFAULT_PASS: ems_e2e
+    ports:
+      - "127.0.0.1:55672:5672"
+      - "127.0.0.1:55673:15672"
+    tmpfs:
+      - /var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 60
+
+  redis:
+    image: redis:7-alpine
+    container_name: ems-e2e-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  minio:
+    # Same release/digest as docker-compose.yml; see docs/ci.md.
+    image: dappros/minio:RELEASE.2025-09-07T16-13-09Z@sha256:624bad2fe79a8613aa3c5c9b765ebcab365080b8445cf1b05c357cc7753725f0
+    container_name: ems-e2e-minio
+    command: ["server", "/data"]
+    environment:
+      MINIO_API_CORS_ALLOW_ORIGIN: "http://localhost:3300,http://127.0.0.1:3300"
+      MINIO_ROOT_USER: ems_e2e_minio
+      MINIO_ROOT_PASSWORD: ems_e2e_minio
+    ports:
+      - "127.0.0.1:59000:9000"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: ems-e2e-mailhog
+    ports:
+      - "127.0.0.1:51025:1025"
+      - "127.0.0.1:58025:8025"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8025"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
