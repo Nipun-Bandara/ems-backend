@@ -1,0 +1,24 @@
+# Management ports (/actuator/health/*, /actuator/prometheus) carry no login: only namespaces
+# labelled ems.io/monitoring=true (the Prometheus namespace) may reach them. Kubelet probes are
+# node-originated and are not subject to NetworkPolicy on the supported CNIs
+# (deploy/k8s/README.md).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: management-from-monitoring
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: ["gateway", "domain-service"]
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              ems.io/monitoring: "true"
+      ports:
+        - protocol: TCP
+          port: management

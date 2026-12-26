@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: org-service
+  labels:
+    app.kubernetes.io/name: org-service
+    app.kubernetes.io/component: domain-service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: org-service
+  ports:
+    - name: http
+      port: 8084
+      targetPort: http
+    - name: management
+      port: 18084
+      targetPort: management

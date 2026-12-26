@@ -1,0 +1,7 @@
+# Disposable verification cluster. kind's default CNI (kindnet, kind >= 0.24) enforces
+# NetworkPolicy, which is what the isolation checks depend on — do not disable it.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ems-verify
+nodes:
+  - role: control-plane

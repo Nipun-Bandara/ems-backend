@@ -1,0 +1,34 @@
+# The two entry points. Their application ports accept traffic from any source, because the
+# ingress controller's namespace and labels differ per cluster; an overlay should narrow `from`
+# to the ingress controller (deploy/k8s/README.md).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ems-frontend-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ems-frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: http
+---
+# The gateway verifies the JWT and replaces any client-supplied identity headers
+# (api-gateway IdentityHeadersRequest) before routing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-gateway-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: api-gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: http
