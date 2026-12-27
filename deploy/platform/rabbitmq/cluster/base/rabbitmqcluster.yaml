@@ -1,0 +1,60 @@
+# One RabbitMQ cluster per environment, run by the RabbitMQ Cluster Operator (docs/rabbitmq.md).
+# Each overlay sets replicas, sizes, storage and scheduling for its environment.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: ems-rabbitmq
+spec:
+  replicas: 1
+  # The minor release the operator is tested with; patch updates change the digest.
+  image: rabbitmq:4.3.9-management@sha256:4dd5091df47a8845d0f25425ffed8597a19921d60921d262709cead0405167f0
+  persistence:
+    storage: 10Gi
+  resources:
+    # Memory request equals the limit: RabbitMQ sizes its memory watermark from the limit and
+    # must not be overcommitted.
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+  service:
+    # Never exposed outside the cluster; management (15672) stays private (network-policies.yaml).
+    type: ClusterIP
+  tls:
+    # AMQPS on 5671 with a certificate from the environment CA (tls.yaml). Applications connect
+    # only on 5671 and verify the host name; plain 5672 and 15672 remain only for the operators
+    # inside the cluster network and are closed to everything else by NetworkPolicy.
+    secretName: ems-rabbitmq-server-tls
+  # The namespace enforces the "restricted" Pod Security Standard; the operator's defaults already
+  # run as a non-root user, this adds what the standard also requires.
+  override:
+    statefulSet:
+      spec:
+        template:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              seccompProfile:
+                type: RuntimeDefault
+            initContainers:
+              - name: setup-container
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: [ALL]
+            containers:
+              - name: rabbitmq
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: [ALL]
+  rabbitmq:
+    additionalConfig: |
+      # Minority partitions stop serving rather than diverge; quorum queues need a majority anyway.
+      cluster_partition_handling = pause_minority
+      # Keep quorum queue replicas at the target size as nodes are replaced (RabbitMQ 4).
+      quorum_queue.continuous_membership_reconciliation.enabled = true
+      # Refuse publishes before a node runs its volume dry; the outbox retries meanwhile.
+      disk_free_limit.absolute = 1GB
+      log.console.level = info

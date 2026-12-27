@@ -1,0 +1,26 @@
+# Test-only layer over the committed staging broker overlay for verify.sh: laptop-sized nodes and
+# volumes. Replicas, topology, TLS, policies and everything else are the overlay as committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../cluster/overlays/staging
+patches:
+  - target:
+      kind: RabbitmqCluster
+      name: ems-rabbitmq
+    patch: |-
+      - op: replace
+        path: /spec/resources
+        value:
+          requests: {cpu: 100m, memory: 512Mi}
+          limits: {memory: 512Mi}
+      - op: replace
+        path: /spec/persistence/storage
+        value: 1Gi
+  - target:
+      kind: ResourceQuota
+      name: rabbitmq-quota
+    patch: |-
+      - op: replace
+        path: /spec/hard/requests.storage
+        value: 10Gi

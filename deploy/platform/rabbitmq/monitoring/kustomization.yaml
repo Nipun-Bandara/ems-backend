@@ -1,0 +1,15 @@
+# Broker and operator monitoring for every environment (docs/rabbitmq.md#monitoring). Needs the
+# Prometheus Operator CRDs (ServiceMonitor, PrometheusRule); apply where that stack runs:
+#   kubectl apply -k deploy/platform/rabbitmq/monitoring
+# The Prometheus that scrapes must run in a namespace labelled ems.io/monitoring=true: the
+# broker namespaces' NetworkPolicy admits metrics (15692) only from there.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: rabbitmq-system
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ems
+    includeSelectors: false
+resources:
+  - servicemonitors.yaml
+  - prometheusrule.yaml

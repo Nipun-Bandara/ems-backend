@@ -1,0 +1,131 @@
+# The broker namespace admits only what the platform needs (docs/rabbitmq.md#network):
+#   - AMQPS (5671) from the environment's domain services and from broker tools in this namespace;
+#   - the management API (15671/15672) from the operators in rabbitmq-system only, never from
+#     applications or ingress;
+#   - Prometheus metrics over TLS (15691) from namespaces labelled ems.io/monitoring=true;
+#   - Erlang distribution and CLI traffic between the broker's own pods.
+# Plain AMQP (5672) is not reachable from outside the namespace at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-from-applications
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ems-rabbitmq
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        # The application namespace is set per environment (overlay).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ems-application-namespace
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: domain-service
+        - podSelector:
+            matchLabels:
+              ems.io/broker-tool: "true"
+      ports:
+        - {protocol: TCP, port: 5671}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-cluster-internal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ems-rabbitmq
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ems-rabbitmq
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ems-rabbitmq
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-from-operators
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ems-rabbitmq
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: rabbitmq-system
+      ports:
+        - {protocol: TCP, port: 15671}
+        - {protocol: TCP, port: 15672}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-metrics
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ems-rabbitmq
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              ems.io/monitoring: "true"
+      ports:
+        # With TLS on, the operator's Service exposes only the TLS exporter (prometheus-tls).
+        - {protocol: TCP, port: 15691}
+---
+# Broker tools (tools/replay-parked.sh) speak only AMQPS to this namespace's broker.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: broker-tools-egress
+spec:
+  podSelector:
+    matchLabels:
+      ems.io/broker-tool: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ems-rabbitmq
+      ports:
+        - {protocol: TCP, port: 5671}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}

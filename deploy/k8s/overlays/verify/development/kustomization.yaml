@@ -15,6 +15,8 @@ configMapGenerator:
   - name: ems-runtime
     behavior: merge
     literals:
+      # Plain AMQP to the throwaway broker: no broker CA bundle (components/rabbitmq).
+      - SPRING_RABBITMQ_SSL_BUNDLE=
       # Laptop-sized JVMs; production keeps the image default.
       - JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp
       # This harness keeps its throwaway shared PostgreSQL (one owner login per environment), so
@@ -39,7 +41,11 @@ secretGenerator:
     files:
       - jwt-private.pem=.work/jwt-private.pem
       - jwt-public.pem=.work/jwt-public.pem
-  - name: ems-rabbitmq
+  # The throwaway broker has one login; the services read it under their own Secret names
+  # (components/rabbitmq).
+  - name: identity-rabbitmq
+    envs: [.work/rabbitmq.env]
+  - name: notification-rabbitmq
     envs: [.work/rabbitmq.env]
   - name: ems-storage
     envs: [.work/storage.env]
@@ -125,6 +131,11 @@ patches:
       kind: NetworkPolicy
       name: egress-rabbitmq
     patch: |-
+      - op: replace
+        path: /spec/egress/0/ports
+        value:
+          - protocol: TCP
+            port: 5672
       - op: replace
         path: /spec/egress/0/to
         value:

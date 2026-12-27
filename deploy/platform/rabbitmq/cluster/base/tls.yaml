@@ -1,0 +1,56 @@
+# Environment-local CA for the broker's AMQPS certificate (cert-manager). The CA lives ten years;
+# the server certificate rotates every 90 days. Applications trust only the CA
+# (tools/provision.sh trust copies its public certificate to the application namespace).
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ems-rabbitmq-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ems-rabbitmq-ca
+spec:
+  isCA: true
+  commonName: ems-rabbitmq-ca
+  secretName: ems-rabbitmq-ca
+  duration: 87600h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: Issuer
+    name: ems-rabbitmq-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ems-rabbitmq-ca
+spec:
+  ca:
+    secretName: ems-rabbitmq-ca
+---
+# dnsNames are set per environment (overlay), since they include the namespace.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ems-rabbitmq-server
+spec:
+  secretName: ems-rabbitmq-server-tls
+  commonName: ems-rabbitmq
+  dnsNames:
+    - ems-rabbitmq
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - server auth
+  issuerRef:
+    kind: Issuer
+    name: ems-rabbitmq-ca

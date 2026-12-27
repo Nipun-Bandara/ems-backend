@@ -1,0 +1,25 @@
+# staging: three nodes, like production, so quorum behaviour and node loss are exercised before release.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: ems-rabbitmq
+spec:
+  replicas: 3
+  persistence:
+    storage: 20Gi
+    # storageClassName: set to the platform's replicated, expandable class (docs/rabbitmq.md)
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      memory: 2Gi
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: ems-rabbitmq

@@ -13,6 +13,7 @@ resources:
 components:
   - ../components/environment
   - ../components/postgres
+  - ../components/rabbitmq
 
 labels:
   - pairs:
@@ -85,8 +86,13 @@ patches:
       - op: replace
         path: /spec/egress/0/to
         value:
-          - ipBlock:
-              cidr: 203.0.113.11/32
+          # This environment's operator-run RabbitMQ (deploy/platform/rabbitmq).
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-production-rabbitmq
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: ems-rabbitmq
   - target:
       kind: NetworkPolicy
       name: egress-redis
