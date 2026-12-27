@@ -1,0 +1,20 @@
+# Secret scanning (docs/secrets.md#secret-scanning): gitleaks' default rules, plus two narrow
+# exceptions for material that is high-entropy by design and safe to commit.
+title = "EMS"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Pinned sha256 checksums of downloaded manifests and tools"
+regexTarget = "match"
+regexes = ['''SHA256=[0-9a-f]{64}''']
+
+[[allowlists]]
+# Only ciphertext lines inside the sealed directories: a plaintext value placed there, or a
+# SealedSecret-looking line anywhere else, is still reported.
+description = "SealedSecret ciphertext, decryptable only by the target cluster's controller"
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\s+[A-Za-z0-9._-]+: Ag[A-Za-z0-9+/]{200,}={0,2}$''']
+paths = ['''(^|/)deploy/secrets/(development|staging|production)/sealed/[^/]+\.yaml$''']

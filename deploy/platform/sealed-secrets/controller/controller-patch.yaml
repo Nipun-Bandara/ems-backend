@@ -1,0 +1,23 @@
+# Applied over the release controller.yaml by install.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sealed-secrets-controller
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: sealed-secrets-controller
+          # No automatic key renewal: a new sealing key appears only through the documented
+          # rotation (docs/secrets.md#sealing-keys), so a key backup stays complete until then.
+          # Every key the controller has ever had is kept and can still decrypt.
+          args:
+            - --key-renew-period=0
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

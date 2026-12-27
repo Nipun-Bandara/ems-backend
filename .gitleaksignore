@@ -1,0 +1,15 @@
+# Reviewed gitleaks findings in existing history (docs/secrets.md#secret-scanning). Each line is
+# one finding's fingerprint (commit:file:rule:line); add one only after reviewing it in a PR.
+#
+# False positives: a pinned checksum, a URL in a test script, fixed UUIDs in a unit test.
+3d1b7006acf92e03724716fe2cb2a1a75a5a2861:deploy/k8s/overlays/verify/verify.sh:generic-api-key:19
+3a46cb9d81792e53a7cff67ab21602ff5de2ac29:deploy/k8s/verify/verify.sh:generic-api-key:240
+e0ea8e0485589265d3ee56dc29f34c65ee58e3f8:notification-service/src/test/java/com/ems/notification_service/messaging/EventConsumerTest.java:generic-api-key:132
+14360d77092074496c2a1506b9f7536176fe3ca6:notification-service/src/test/java/com/ems/notification_service/messaging/EventConsumerTest.java:generic-api-key:63
+14360d77092074496c2a1506b9f7536176fe3ca6:notification-service/src/test/java/com/ems/notification_service/messaging/EventConsumerTest.java:generic-api-key:91
+# A real value: the HS256 JWT_SECRET of the original Compose setup, committed in two
+# .env.example files and removed by the RS256 migration (e34c36a). Nothing verifies HS256
+# tokens any more (the gateway pins RS256), so it grants nothing; treat it as burned and never
+# reuse it. History is not rewritten.
+44fc4cf6cce2f1b9ddc84e76133d67df90f0e53a:api-gateway/.env.example:generic-api-key:24
+44fc4cf6cce2f1b9ddc84e76133d67df90f0e53a:identity-service/.env.example:generic-api-key:26

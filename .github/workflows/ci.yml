@@ -93,6 +93,30 @@ jobs:
       - name: Contract catalogue
         run: mvn -B test -pl ems-common -Dtest=ContractCatalogTest -Dsurefire.failIfNoSpecifiedTests=false -Dspotless.check.skip=true
 
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # every commit, not only the PR's tip
+
+      # gitleaks 8.30.1, pinned by digest. --redact keeps any finding's value out of the log;
+      # reviewed historical findings are listed in .gitleaksignore (docs/secrets.md).
+      - name: gitleaks (full history)
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo/.gitleaksignore
+          --redact --no-banner --exit-code 1
+
+      # Every Secret the overlays reference is catalogued, every committed SealedSecret is
+      # strict-scoped, and no plaintext Secret is committed under deploy/.
+      - name: Secret catalogue and plaintext check
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+          python3 deploy/secrets/preflight.py repo
+
   build:
     name: Build and verify
     needs: changes
