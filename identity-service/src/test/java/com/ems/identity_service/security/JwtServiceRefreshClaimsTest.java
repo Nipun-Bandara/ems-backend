@@ -28,7 +28,8 @@ class JwtServiceRefreshClaimsTest {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("development");
 
-        jwtService = new JwtService(new RsaKeyProvider("", "", environment));
+        RsaKeyProvider keys = new RsaKeyProvider("", "", environment);
+        jwtService = new JwtService(keys, new VerificationKeyLocator(keys, ""));
         ReflectionTestUtils.setField(
                 jwtService, "jwtExpiration", Duration.ofMinutes(15).toMillis());
         ReflectionTestUtils.setField(

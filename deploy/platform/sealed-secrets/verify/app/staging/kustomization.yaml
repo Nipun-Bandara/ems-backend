@@ -1,0 +1,96 @@
+# Test-only layer over the committed staging application overlay for verify.sh: local images,
+# throwaway database, broker and Redis (ems-test-deps), and only the gateway and identity-service
+# running. It generates NO Secrets: every Secret the two services read (identity-jwt,
+# identity-service-db, identity-rabbitmq, ems-redis) and the published key set identity-jwks come
+# from SealedSecrets that verify.sh seals with deploy/secrets/seal.py and applies separately, as
+# a real environment would.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-staging
+resources:
+  - ../../../../../k8s/overlays/staging
+
+configMapGenerator:
+  - name: ems-endpoints
+    behavior: merge
+    envs:
+      - endpoints.env
+  - name: ems-runtime
+    behavior: merge
+    literals:
+      # Plain AMQP to the throwaway broker: no broker CA bundle (components/rabbitmq).
+      - SPRING_RABBITMQ_SSL_BUNDLE=
+      - JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp
+      # The throwaway PostgreSQL has one owner login, so identity migrates at startup here.
+      - SPRING_FLYWAY_ENABLED=true
+
+replicas:
+  - {name: api-gateway, count: 1}
+  - {name: identity-service, count: 1}
+  - {name: employee-service, count: 0}
+  - {name: org-service, count: 0}
+  - {name: leave-service, count: 0}
+  - {name: timesheet-service, count: 0}
+  - {name: claim-service, count: 0}
+  - {name: recruitment-service, count: 0}
+  - {name: engagement-service, count: 0}
+  - {name: document-service, count: 0}
+  - {name: notification-service, count: 0}
+  - {name: ems-frontend, count: 0}
+
+images:
+  - {name: registry.example.invalid/ems/api-gateway, newName: ems/api-gateway, newTag: 0.0.1-SNAPSHOT}
+  - {name: registry.example.invalid/ems/identity-service, newName: ems/identity-service, newTag: 0.0.1-SNAPSHOT}
+
+patches:
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component in (gateway,domain-service)
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
+  - target:
+      kind: NetworkPolicy
+      name: egress-postgres
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: postgres
+  - target:
+      kind: NetworkPolicy
+      name: egress-redis
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: redis
+  - target:
+      kind: NetworkPolicy
+      name: egress-rabbitmq
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/ports
+        value:
+          - protocol: TCP
+            port: 5672
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: rabbitmq

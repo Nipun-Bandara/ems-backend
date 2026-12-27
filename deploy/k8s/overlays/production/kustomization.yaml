@@ -14,6 +14,7 @@ components:
   - ../components/environment
   - ../components/postgres
   - ../components/rabbitmq
+  - ../components/secrets
 
 labels:
   - pairs:
