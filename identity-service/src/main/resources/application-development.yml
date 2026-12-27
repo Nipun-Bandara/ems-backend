@@ -32,5 +32,8 @@ app:
       # startup and logs a warning. The other profiles require both paths.
       private-key-path: ${JWT_PRIVATE_KEY_PATH:}
       public-key-path: ${JWT_PUBLIC_KEY_PATH:}
+      # The published key set (ConfigMap identity-jwks): tokens signed with a previous key are
+      # accepted while it lists that key. Optional; unset, only the current key verifies.
+      verification-keys-path: ${JWT_VERIFICATION_KEYS_PATH:}
       expiration: ${JWT_EXPIRATION}
       refresh-expiration: ${JWT_REFRESH_EXPIRATION}

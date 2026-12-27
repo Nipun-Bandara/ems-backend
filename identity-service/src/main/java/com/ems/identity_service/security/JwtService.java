@@ -23,6 +23,7 @@ public class JwtService {
     static final String FAMILY_ID_CLAIM = "familyId";
 
     private final RsaKeyProvider rsaKeyProvider;
+    private final VerificationKeyLocator verificationKeys;
 
     @Value("${app.security.jwt.expiration}")
     private long jwtExpiration;
@@ -166,8 +167,10 @@ public class JwtService {
     }
 
     private Claims extractAllClaims(String token) {
+        // By kid: the current key, or a previous one still in the published key set, so a
+        // signing-key rotation does not end every session (VerificationKeyLocator).
         return Jwts.parser()
-                .verifyWith(rsaKeyProvider.getPublicKey())
+                .keyLocator(verificationKeys)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

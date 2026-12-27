@@ -256,6 +256,9 @@ if [[ "$served" == "$KID_A" && "$(kid_of "$WORK/a2.token")" == "$KID_A" && "$(me
 else fail "restart: served=$served new=$(kid_of "$WORK/a2.token") old-token=$(me "$WORK/a.token")"; fi
 rcode=$(gw /api/auth/refresh -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$(cat "$WORK/a2.refresh")\"}")
 [[ "$rcode" == 200 ]] && pass "a refresh token issued before the restart is still honoured (key unchanged)" || fail "refresh after restart: $rcode"
+# Two more sessions signed with A, each refresh token spent once only (a second use is a replay).
+login "$email" "$password" "$WORK/a3.token" "$WORK/a3.refresh" >/dev/null
+login "$email" "$password" "$WORK/a4.token" "$WORK/a4.refresh" >/dev/null
 
 # --- 6. key rotation rehearsal ----------------------------------------------------------------
 step "Signing-key rotation with overlap"
@@ -277,9 +280,17 @@ lcode=$(login "$email" "$password" "$WORK/b.token" "$WORK/b.refresh")
 [[ "$served" == "$KID_B" && "$(kid_of "$WORK/b.token")" == "$KID_B" ]] && pass "3. identity re-sealed and restarted: it now signs with kid $KID_B" || fail "switch: served=$served token=$(kid_of "$WORK/b.token")"
 ma=$(me "$WORK/a.token"); mb=$(me "$WORK/b.token")
 [[ "$ma" == 200 && "$mb" == 200 ]] && pass "4. overlap: the unexpired token signed with A (/me $ma) and the new one signed with B (/me $mb) are both accepted" || fail "overlap: A=$ma B=$mb"
-rcode=$(gw /api/auth/refresh -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$(cat "$WORK/a2.refresh")\"}")
-[[ "$rcode" != 200 ]] && info "as documented, a refresh token signed with A is refused after the switch ($rcode): identity checks refresh tokens against its current key only, so those sessions sign in again" \
-  || info "refresh token signed with A still accepted ($rcode)"
+refresh() { # refreshfile newtokenfile -> HTTP code
+  local body code
+  body=$(gw /api/auth/refresh -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d "{\"refreshToken\":\"$(cat "$1")\"}")
+  code=${body##*$'\n'}
+  python3 -c 'import json,sys; open(sys.argv[2],"w").write(json.loads(sys.argv[1])["refreshToken"])' "${body%$'\n'*}" "$2" 2>/dev/null
+  echo "$code"
+}
+rcode=$(refresh "$WORK/a3.refresh" "$WORK/a3b.refresh")
+[[ "$(kid_of "$WORK/a3.refresh")" == "$KID_A" && "$rcode" == 200 && "$(kid_of "$WORK/a3b.refresh")" == "$KID_B" ]] \
+  && pass "4b. a refresh token signed with A is honoured while A is published, and the new refresh token is signed with B" \
+  || fail "refresh with A during overlap: $rcode (new kid $(kid_of "$WORK/a3b.refresh" 2>/dev/null))"
 
 out=$(python3 "$PREFLIGHT" staging --context "$CTX" --skip-endpoints 2>&1)
 [[ "$out" == *"OK       staging@$CTX: identity's signing key is in the published key set"* ]] && pass "preflight confirms identity's current key (B) is published" || fail "preflight kid check: $(grep 'signing key' <<<"$out")"
@@ -305,6 +316,8 @@ done
 if [[ "$ra" == 401 && $rb_ok == 1 ]]; then
   pass "5. A retired: a token signed with A is refused $((SECONDS - start))s after the change (kubelet sync + the gateway's 5-minute key cache); B tokens stayed valid throughout"
 else fail "retire: A=$ra B-ok=$rb_ok after $((SECONDS - start))s"; fi
+rcode=$(refresh "$WORK/a4.refresh" "$WORK/a4b.refresh")
+[[ "$rcode" == 401 ]] && pass "6. after retirement identity refuses a refresh token signed with A ($rcode)" || fail "refresh with retired A: $rcode"
 
 # --- 7. sealing-key backup and restore --------------------------------------------------------
 step "Controller key backup and restore"

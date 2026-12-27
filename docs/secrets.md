@@ -125,8 +125,12 @@ thumbprint), and every token issued before stays valid.
 The gateway does not ask identity for its key. With `components/secrets` it verifies access
 tokens against ConfigMap `identity-jwks`, mounted at `/etc/ems/jwks/jwks.json`
 (`JWKS_URI=file:...`). That set lists every key whose tokens may still be in use, which is what
-lets a rotation overlap: identity signs with one key while the gateway still accepts the
-previous one. `deploy/secrets/<env>/jwks.json` is public and committed. `preflight.py --context`
+lets a rotation overlap: identity signs with one key while the previous one is still accepted.
+identity-service reads the same set (`JWT_VERIFICATION_KEYS_PATH`): it verifies a refresh token
+with its current key, or with the published key its `kid` names, so a refresh token signed with
+the previous key keeps working too. A `kid` that is not published is refused, and so is a token
+that names a published `kid` but was signed with another key. `deploy/secrets/<env>/jwks.json` is
+public and committed. `preflight.py --context`
 fails if identity's current key is not in the published set, since the gateway would then reject
 every new token.
 
@@ -138,25 +142,25 @@ deploy/secrets/seal.py jwks staging retire <kid>        # refuses to remove the 
 
 ### Rotating the signing key
 
-Timings: access tokens live 15 minutes (`JWT_EXPIRATION`), the gateway caches the key set for 5
-minutes and re-reads it at once for an unknown `kid` (at most every 30 seconds), and the kubelet
-updates a mounted ConfigMap within about a minute.
+Timings: access tokens live 15 minutes (`JWT_EXPIRATION`) and refresh tokens 7 days
+(`JWT_REFRESH_EXPIRATION`). The gateway caches the key set for 5 minutes and re-reads it at once
+for an unknown `kid` (at most every 30 seconds). identity re-reads it at most every 30 seconds.
+The kubelet updates a mounted ConfigMap within about a minute.
 
 1. **Generate** key B: `seal.py jwt-keygen <env> --out DIR`. The key set is now {A, B}.
 2. **Publish** the set first: commit and `kubectl apply -k deploy/secrets/<env>`. Wait until the
    gateway sees it: `kubectl exec deploy/api-gateway -- cat /etc/ems/jwks/jwks.json` lists both.
 3. **Switch identity**: `seal.py seal <env> identity-jwt --from DIR`, apply, then
-   `kubectl rollout restart deploy/identity-service`. New tokens carry `kid` B. Tokens signed with
-   A are still accepted, because A is still published.
-4. **Wait** at least 25 minutes after the restart (15-minute token lifetime, 5-minute cache,
-   propagation and clock skew).
+   `kubectl rollout restart deploy/identity-service`. New tokens carry `kid` B. Access and refresh
+   tokens signed with A are still accepted, because A is still published. Each refresh issues a
+   new refresh token, signed with B.
+4. **Wait** before retiring A. After 25 minutes (15-minute access tokens, 5-minute cache,
+   propagation and clock skew) no access token signed with A is left. Refresh tokens signed with
+   A can last 7 days: keeping A published that long means nobody has to sign in again; retiring
+   it earlier ends the sessions that have not refreshed since the switch. For a routine rotation,
+   wait the 7 days.
 5. **Retire** A: `seal.py jwks <env> retire <kid A>`, commit, apply. Within about 6 minutes the
-   gateway refuses tokens signed with A. Delete key A's private file.
-
-**Refresh tokens.** identity checks a refresh token against its current key only, so step 3
-ends every session whose refresh token was signed with A: those users sign in again when their
-access token expires. Access tokens are not affected. Rotate at a quiet time. Accepting the
-previous key for refresh tokens needs a change in identity-service.
+   gateway and identity refuse tokens signed with A. Delete key A's private file.
 
 **Compromised key.** Skip the overlap: generate B, publish {B} only, switch identity. Every
 existing token stops working within about 6 minutes, and everyone signs in again. Also revoke
@@ -310,7 +314,7 @@ docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1 git /repo \
 deploy/platform/sealed-secrets/verify/verify.sh        # KEEP=1 leaves the cluster running
 ```
 
-Last run: **47 passed, 0 failed** (kind v0.31.0, Kubernetes v1.35.0, one node). Every value was
+Last run: **49 passed, 0 failed** (kind v0.31.0, Kubernetes v1.35.0, one node). Every value was
 generated per run in a temporary directory outside the repository and deleted at exit.
 
 | Area | What was shown |
@@ -321,7 +325,7 @@ generated per run in a temporary directory outside the repository and deleted at
 | Preflight | Against the empty environment it reported all 67 required staging Secrets and the key set missing. With identity's key set published but lacking its current key, it reported FAIL. |
 | Services | identity-service and api-gateway ran on four SealedSecrets (`identity-jwt`, `identity-service-db`, `identity-rabbitmq`, `ems-redis`), decrypted with the exact values sealed. `seal.py` refused a values directory inside the repository, and no value appeared in its output. gitleaks accepts the SealedSecrets at their committed path. Redis required a password: identity's refresh-token rows and the gateway's rate-limit counters were both written with the sealed login. |
 | Restart | After a rolling restart identity signed with the same `kid`, a token issued before the restart was accepted, and a refresh token issued before it was honoured. `seal.py`'s RFC 7638 `kid` matched the one identity serves. |
-| Rotation | The running gateway saw the key set {A, B} 44 s after it was applied, without a restart. After identity switched to B, a token signed with A and one signed with B were both accepted. A refresh token signed with A was refused (401), as documented. After A was retired, tokens signed with A were refused 272 s later, and tokens signed with B stayed valid throughout. `seal.py` refused to retire the last key. |
+| Rotation | The running gateway saw the key set {A, B} 55 s after it was applied, without a restart. After identity switched to B, an access token signed with A and one signed with B were both accepted, and a refresh token signed with A was honoured and replaced by one signed with B. After A was retired, access tokens signed with A were refused 272 s later (tokens signed with B stayed valid throughout), and identity refused a refresh token signed with A (401). `seal.py` refused to retire the last key. |
 | Key backup | The controller, its key and two decrypted Secrets were deleted. Restoring the backup before reinstalling generated no new key, re-created both Secrets and kept the committed certificate valid. |
 | Key rotation | A cutoff time added a second key and preflight flagged the committed certificate. Old SealedSecrets still decrypted. After `fetch-cert`, a re-sealed value decrypted and the certificate matched again. The next backup held both keys. |
 | Leaks | No generated value or private-key line appeared in the run's output or in any committable file. |
