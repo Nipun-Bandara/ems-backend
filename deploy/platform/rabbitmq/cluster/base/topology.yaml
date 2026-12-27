@@ -1,0 +1,346 @@
+# Broker-side topology the Messaging Topology Operator owns (docs/rabbitmq.md#ownership): the
+# environment's vhost, one login per service with permissions limited to that service's own
+# queues and the two shared exchanges, the replay login, and policies. Exchanges, queues and
+# bindings are NOT declared here: each service declares its own through ems-common's
+# QueueFactory at startup, so there is exactly one owner for every object and the operator and
+# the applications never reconcile the same thing.
+#
+# Passwords are never in this file: each User imports its credentials from a Secret that
+# tools/provision.sh creates (ems-rabbitmq-user-<service>), the same value the service reads
+# from <service>-rabbitmq in the application namespace.
+apiVersion: rabbitmq.com/v1beta1
+kind: Vhost
+metadata:
+  name: ems-vhost
+spec:
+  name: ems   # replaced per environment (ems-<environment>), and copied into every Permission and Policy
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  # A queue declared without x-queue-type (QueueFactory declares none) becomes a replicated quorum
+  # queue. Only applies when a queue is first declared; existing queues keep their type.
+  defaultQueueType: quorum
+  # Deleting the custom resource must never delete the vhost and every message in it.
+  deletionPolicy: retain
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-identity
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-identity
+  tags: []   # no management, monitoring or policymaker access
+---
+# Declare, publish to and consume from the shared exchanges and this service's own queues only.
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-identity
+spec:
+  vhost: ems
+  userReference:
+    name: ems-identity
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|identity\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|identity\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|identity\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-employee
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-employee
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-employee
+spec:
+  vhost: ems
+  userReference:
+    name: ems-employee
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|employee\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|employee\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|employee\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-org
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-org
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-org
+spec:
+  vhost: ems
+  userReference:
+    name: ems-org
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|org\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|org\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|org\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-leave
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-leave
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-leave
+spec:
+  vhost: ems
+  userReference:
+    name: ems-leave
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|leave\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|leave\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|leave\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-timesheet
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-timesheet
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-timesheet
+spec:
+  vhost: ems
+  userReference:
+    name: ems-timesheet
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|timesheet\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|timesheet\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|timesheet\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-claim
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-claim
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-claim
+spec:
+  vhost: ems
+  userReference:
+    name: ems-claim
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|claim\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|claim\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|claim\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-recruitment
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-recruitment
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-recruitment
+spec:
+  vhost: ems
+  userReference:
+    name: ems-recruitment
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|recruitment\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|recruitment\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|recruitment\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-engagement
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-engagement
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-engagement
+spec:
+  vhost: ems
+  userReference:
+    name: ems-engagement
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|engagement\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|engagement\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|engagement\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-document
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-document
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-document
+spec:
+  vhost: ems
+  userReference:
+    name: ems-document
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|document\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|document\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|document\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-notification
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-notification
+  tags: []   # no management, monitoring or policymaker access
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-notification
+spec:
+  vhost: ems
+  userReference:
+    name: ems-notification
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^(ems\.events|ems\.dlx|notification(\.(leave|timesheet|claim|recruitment|engagement|inbox))?\.(q|retry|parked))$'
+    write: '^(ems\.events|ems\.dlx|notification(\.(leave|timesheet|claim|recruitment|engagement|inbox))?\.(q|retry|parked))$'
+    read: '^(ems\.events|ems\.dlx|notification(\.(leave|timesheet|claim|recruitment|engagement|inbox))?\.(q|retry|parked))$'
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ems-replay
+spec:
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  importCredentialsSecret:
+    name: ems-rabbitmq-user-replay
+  tags: []   # no management, monitoring or policymaker access
+---
+# tools/replay-parked.sh: reads parked queues and republishes to ems.events. Declares nothing.
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ems-replay
+spec:
+  vhost: ems
+  userReference:
+    name: ems-replay
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+  permissions:
+    configure: '^$'
+    write: '^ems\.events$'
+    read: '^[a-z.]+\.parked$'
+---
+# Parked queues are inspected by requeueing (tools/replay-parked.sh inspect). Quorum queues drop a
+# message after 20 requeues by default; an operator's inspection must never do that.
+apiVersion: rabbitmq.com/v1beta1
+kind: Policy
+metadata:
+  name: ems-parked
+spec:
+  name: ems-parked
+  vhost: ems
+  pattern: '^[a-z.]+\.parked$'
+  applyTo: queues
+  priority: 1
+  definition:
+    delivery-limit: -1
+  rabbitmqClusterReference:
+    name: ems-rabbitmq
+---
+# Work and retry queues dead-letter (to the retry loop, then back) at-least-once rather than the
+# quorum default of at-most-once, so a message being moved during a leader change is not lost.
+apiVersion: rabbitmq.com/v1beta1
+kind: Policy
+metadata:
+  name: ems-work
+spec:
+  name: ems-work
+  vhost: ems
+  pattern: '^[a-z.]+\.(q|retry)$'
+  applyTo: queues
+  priority: 1
+  definition:
+    dead-letter-strategy: at-least-once
+    overflow: reject-publish
+  rabbitmqClusterReference:
+    name: ems-rabbitmq

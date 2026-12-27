@@ -1,0 +1,30 @@
+# production: three nodes on separate hosts (required) and preferably separate zones; quorum queues survive one node.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: ems-rabbitmq
+spec:
+  replicas: 3
+  persistence:
+    storage: 50Gi
+    # storageClassName: set to the platform's replicated, expandable class (docs/rabbitmq.md)
+  resources:
+    requests:
+      cpu: 1
+      memory: 4Gi
+    limits:
+      memory: 4Gi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ems-rabbitmq
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            topologyKey: topology.kubernetes.io/zone
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: ems-rabbitmq

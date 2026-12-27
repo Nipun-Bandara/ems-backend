@@ -1,0 +1,12 @@
+# Voluntary disruptions (drains, upgrades) take one broker node at a time, so quorum queues keep
+# their majority. The operator's pre-stop hook additionally waits until no quorum queue or
+# stream would lose its majority before a node shuts down.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ems-rabbitmq
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ems-rabbitmq

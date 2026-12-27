@@ -1,0 +1,49 @@
+# Connects the services to the environment's operator-run RabbitMQ (docs/rabbitmq.md): AMQPS on
+# 5671 verified against the environment's broker CA, one login per service, and egress to that
+# broker only. Each overlay still names its broker namespace (egress-rabbitmq) and host
+# (environment.env RABBITMQ_HOST); the vhost is SPRING_RABBITMQ_VIRTUAL_HOST.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# TLS with hostname verification (Spring Boot's default when an SSL bundle is used) against
+# the CA from ConfigMap ems-rabbitmq-ca (tools/provision.sh trust). Without it a service fails
+# at startup with a clear missing-file or certificate error, never connects unverified.
+configMapGenerator:
+  - name: ems-runtime
+    behavior: merge
+    literals:
+      - SPRING_RABBITMQ_SSL_BUNDLE=rabbitmq
+      - SPRING_SSL_BUNDLE_PEM_RABBITMQ_TRUSTSTORE_CERTIFICATE=file:/etc/ems/rabbitmq-ca/ca.crt
+
+patches:
+  - path: service-credentials.yaml
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component=domain-service
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: rabbitmq-ca
+          configMap:
+            name: ems-rabbitmq-ca
+            optional: true
+            items:
+              - key: ca.crt
+                path: ca.crt
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: rabbitmq-ca
+          mountPath: /etc/ems/rabbitmq-ca
+          readOnly: true
+  # AMQPS only: the broker does not accept plain AMQP from outside its namespace either.
+  - target:
+      kind: NetworkPolicy
+      name: egress-rabbitmq
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/ports
+        value:
+          - protocol: TCP
+            port: 5671

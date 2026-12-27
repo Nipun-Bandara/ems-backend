@@ -1,0 +1,114 @@
+# Throwaway stand-ins for verify.sh only: the database, cache and mail server the two test
+# services need, and an empty namespace labelled like a monitoring stack. The broker is NOT
+# replaced: the services use the operator-run staging RabbitMQ exactly as committed.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ems-test-deps
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ems-test-monitoring
+  labels:
+    ems.io/monitoring: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          env:
+            - {name: POSTGRES_USER, value: admin}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: test-deps, key: postgres-password}
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "admin"]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ems-test-deps
+spec:
+  selector: {app: postgres}
+  ports:
+    - {name: pg, port: 5432}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: ems-test-deps
+spec:
+  selector: {app: redis}
+  ports:
+    - {name: redis, port: 6379}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailhog
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels: {app: mailhog}
+  template:
+    metadata:
+      labels: {app: mailhog}
+    spec:
+      containers:
+        - name: mailhog
+          image: mailhog/mailhog:v1.0.1
+          ports:
+            - containerPort: 1025
+            - containerPort: 8025
+          readinessProbe:
+            tcpSocket: {port: 1025}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailhog
+  namespace: ems-test-deps
+spec:
+  selector: {app: mailhog}
+  ports:
+    - {name: smtp, port: 1025}
+    - {name: http, port: 8025}

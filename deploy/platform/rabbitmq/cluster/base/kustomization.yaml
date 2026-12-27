@@ -1,0 +1,15 @@
+# One environment's RabbitMQ: the operator-run cluster, its TLS, disruption budget, topology
+# (vhost, per-service logins and permissions, policies) and network policies. Applied with the
+# overlay of that environment, never directly (docs/rabbitmq.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ems
+    includeSelectors: false
+resources:
+  - tls.yaml
+  - rabbitmqcluster.yaml
+  - pdb.yaml
+  - topology.yaml
+  - network-policies.yaml

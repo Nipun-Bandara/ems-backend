@@ -1,0 +1,34 @@
+# Strategic-merge patch install.sh applies to the Messaging Topology Operator. The operator talks
+# to each broker's management API over HTTPS (15671) because the brokers have TLS enabled, and it
+# verifies the certificate against its system trust store. This adds each environment's public
+# CA certificate (ConfigMaps ems-rabbitmq-ca-<environment> that tools/provision.sh trust writes
+# here; never a private key) to that store. Missing environments are skipped (optional).
+# Go reads the store once per process: provision.sh restarts the operator when a CA changes.
+spec:
+  template:
+    spec:
+      volumes:
+        - name: ems-rabbitmq-ca
+          projected:
+            sources:
+              - configMap:
+                  name: ems-rabbitmq-ca-development
+                  optional: true
+                  items: [{key: ca.crt, path: development.crt}]
+              - configMap:
+                  name: ems-rabbitmq-ca-staging
+                  optional: true
+                  items: [{key: ca.crt, path: staging.crt}]
+              - configMap:
+                  name: ems-rabbitmq-ca-production
+                  optional: true
+                  items: [{key: ca.crt, path: production.crt}]
+      containers:
+        - name: manager
+          env:
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/certs:/etc/ems/rabbitmq-ca
+          volumeMounts:
+            - name: ems-rabbitmq-ca
+              mountPath: /etc/ems/rabbitmq-ca
+              readOnly: true

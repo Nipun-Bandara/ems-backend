@@ -1,0 +1,102 @@
+# Broker and operator alerts (runbooks: docs/rabbitmq.md#runbooks). Application-side delivery
+# alerts (outbox backlog, EmsMessagesParked on ems_messaging_parked_total) stay in
+# observability/prometheus/alerts.yml; these watch the broker itself.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ems-rabbitmq
+spec:
+  groups:
+    - name: ems-rabbitmq-broker
+      rules:
+        - alert: EmsRabbitmqNodeMissing
+          expr: |
+            kube_statefulset_status_replicas_ready{namespace=~"ems-.+-rabbitmq", statefulset="ems-rabbitmq-server"}
+              < kube_statefulset_replicas{namespace=~"ems-.+-rabbitmq", statefulset="ems-rabbitmq-server"}
+          for: 5m
+          labels:
+            severity: page
+          annotations:
+            summary: "{{ $labels.namespace }}: a RabbitMQ node is not ready"
+            description: >-
+              Fewer broker nodes are ready than configured. With three nodes, quorum queues keep
+              working on two; one more loss stops them. With one node (development) messaging is
+              paused and events wait in the services' outboxes.
+            runbook: docs/rabbitmq.md#node-loss
+        - alert: EmsRabbitmqResourceAlarm
+          expr: max by (namespace, pod) (rabbitmq_alarms_memory_used_watermark + rabbitmq_alarms_free_disk_space_watermark) > 0
+          for: 1m
+          labels:
+            severity: page
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }}: RabbitMQ memory or disk alarm"
+            description: >-
+              The node is blocking publishers. Services keep their events in the outbox until it
+              clears. Find the growing queue (EmsRabbitmqWorkQueueBacklog) or grow the volume.
+            runbook: docs/rabbitmq.md#resource-alarm
+        - alert: EmsRabbitmqParkedMessages
+          expr: sum by (namespace, vhost, queue) (rabbitmq_detailed_queue_messages{queue=~".+\\.parked"}) > 0
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.vhost }}: {{ $value }} message(s) parked in {{ $labels.queue }}"
+            description: >-
+              Messages that failed every retry are waiting. Inspect them, fix the cause, then
+              replay with tools/replay-parked.sh. This stays firing until the queue is empty.
+            runbook: docs/rabbitmq.md#replay
+        - alert: EmsRabbitmqWorkQueueBacklog
+          expr: max by (namespace, vhost, queue) (rabbitmq_detailed_queue_messages_ready{queue=~".+\\.q"}) > 1000
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.queue }}: {{ $value }} messages waiting"
+            description: The consuming service is slower than its producers, or stopped. Check its pods and logs.
+            runbook: docs/rabbitmq.md#runbooks
+        - alert: EmsRabbitmqNoConsumers
+          expr: max by (namespace, vhost, queue) (rabbitmq_detailed_queue_consumers{queue=~".+\\.q"}) == 0
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.queue }} has no consumer"
+            description: The owning service is down, scaled to zero or cannot log in (check its Secret and the User's status).
+            runbook: docs/rabbitmq.md#runbooks
+        - alert: EmsRabbitmqUnroutable
+          expr: sum by (namespace) (rate(rabbitmq_global_messages_unroutable_returned_total[10m])) > 0
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.namespace }}: events are published with no queue to receive them"
+            description: >-
+              Mandatory publishes are being returned. Usually a consuming service has not yet
+              declared its queue (first deployment) or an event type has no subscriber.
+            runbook: docs/rabbitmq.md#runbooks
+    - name: ems-rabbitmq-operators
+      rules:
+        - alert: EmsRabbitmqOperatorDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="rabbitmq-system",
+              deployment=~"rabbitmq-cluster-operator|messaging-topology-operator"} < 1
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.deployment }} is not running"
+            description: >-
+              Running brokers are unaffected, but scaling, upgrades, user, permission and policy
+              changes are not applied until it is back.
+            runbook: docs/rabbitmq.md#operators
+        - alert: EmsRabbitmqReconcileErrors
+          expr: sum by (namespace, controller) (rate(controller_runtime_reconcile_errors_total{namespace="rabbitmq-system"}[15m])) > 0
+          for: 30m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "{{ $labels.controller }} keeps failing to reconcile"
+            description: >-
+              A RabbitmqCluster, Vhost, User, Permission or Policy is not in its declared state.
+              kubectl describe the resources of that kind and read the operator log.
+            runbook: docs/rabbitmq.md#operators

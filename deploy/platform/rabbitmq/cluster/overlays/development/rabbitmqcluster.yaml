@@ -1,0 +1,16 @@
+# development: one node: no replication, so a node restart pauses messaging until it is back (outbox rows wait).
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: ems-rabbitmq
+spec:
+  replicas: 1
+  persistence:
+    storage: 10Gi
+    # storageClassName: set to the platform's replicated, expandable class (docs/rabbitmq.md)
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 1Gi

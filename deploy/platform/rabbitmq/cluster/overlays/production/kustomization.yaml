@@ -1,0 +1,59 @@
+# RabbitMQ for production (docs/rabbitmq.md). Apply after operator/install.sh and after
+# tools/provision.sh credentials production has created the login Secrets:
+#   kubectl apply -k deploy/platform/rabbitmq/cluster/overlays/production
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-production-rabbitmq
+
+resources:
+  - namespace.yaml
+  - quota.yaml
+  - ../../base
+
+labels:
+  - pairs:
+      ems.io/environment: production
+    includeSelectors: false
+    includeTemplates: false
+
+patches:
+  - path: rabbitmqcluster.yaml
+  - target:
+      kind: Vhost
+      name: ems-vhost
+    patch: |-
+      - op: replace
+        path: /spec/name
+        value: ems-production
+  - target:
+      kind: Certificate
+      name: ems-rabbitmq-server
+    patch: |-
+      - op: replace
+        path: /spec/dnsNames
+        value:
+          - ems-rabbitmq
+          - ems-rabbitmq.ems-production-rabbitmq
+          - ems-rabbitmq.ems-production-rabbitmq.svc
+          - ems-rabbitmq.ems-production-rabbitmq.svc.cluster.local
+  - target:
+      kind: NetworkPolicy
+      name: rabbitmq-from-applications
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ems-production
+
+# Every Permission and Policy targets this environment's vhost.
+replacements:
+  - source:
+      kind: Vhost
+      name: ems-vhost
+      fieldPath: spec.name
+    targets:
+      - select:
+          kind: Permission
+        fieldPaths: [spec.vhost]
+      - select:
+          kind: Policy
+        fieldPaths: [spec.vhost]
