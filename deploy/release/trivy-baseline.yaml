@@ -1,0 +1,21 @@
+# Trivy scan baseline (docs/cd.md), written 2026-12-30 by `release.py baseline`: fixable HIGH/CRITICAL
+# findings present when the release gate was introduced. Accepted until 2027-01-26; after that
+# they fail the build like any new finding. Fix them by upgrading the base image or dependency;
+# do not extend the date without a recorded reason.
+# 2026-12-30: everything else was fixed (Spring Boot 4.0.11, amqp-client 5.37.1, eclipse-temurin
+# 21.0.13.1_2-jre-noble). These two remain because Ubuntu's fixed shadow packages (login, passwd
+# 1:4.13+dfsg1-4ubuntu3.4) are not yet in the newest eclipse-temurin image; the next temurin
+# rebuild clears them. Neither binary is used by the services (they run as a non-root user).
+vulnerabilities:
+- id: CVE-2026-150246
+  purls:
+  - pkg:deb/ubuntu/login@4.13%2Bdfsg1-4ubuntu3.2?arch=amd64&distro=ubuntu-24.04&epoch=1
+  statement: HIGH login 1:4.13+dfsg1-4ubuntu3.2 (fixed in 1:4.13+dfsg1-4ubuntu3.4); in api-gateway, claim-service, document-service, employee-service, engagement-service, identity-service, leave-service,
+    notification-service, org-service, recruitment-service, timesheet-service
+  expired_at: 2027-01-26
+- id: CVE-2026-150246
+  purls:
+  - pkg:deb/ubuntu/passwd@4.13%2Bdfsg1-4ubuntu3.2?arch=amd64&distro=ubuntu-24.04&epoch=1
+  statement: HIGH passwd 1:4.13+dfsg1-4ubuntu3.2 (fixed in 1:4.13+dfsg1-4ubuntu3.4); in api-gateway, claim-service, document-service, employee-service, engagement-service, identity-service, leave-service,
+    notification-service, org-service, recruitment-service, timesheet-service
+  expired_at: 2027-01-26

@@ -1,0 +1,171 @@
+# The development deployer's Kubernetes permissions (docs/cd.md). Applied once by a cluster
+# administrator, together with the environment's guardrails:
+#
+#   kubectl kustomize deploy/k8s/overlays/development | deploy/release/release.py objects --admin - | kubectl apply -f -
+#   sed "s/GCP_PROJECT/<project-id>/" deploy/release/rbac/deployer.yaml | kubectl apply -f -
+#
+# The subject is the Google service account that the Release workflow impersonates through
+# Workload Identity Federation (short-lived tokens, no stored key). Its only IAM role is
+# roles/container.clusterViewer, enough to fetch cluster credentials; everything it may do
+# inside the cluster is granted here, in the development namespaces only:
+#   ems-development              the release: workloads, config, routes, policies, migration Jobs,
+#                                the deploy lock and release record (ConfigMaps)
+#   ems-development-postgres,    SealedSecrets of the environment's databases and broker logins
+#   ems-development-rabbitmq     (deploy/secrets/development), read by preflight
+# It cannot create namespaces, quotas, limit ranges, RBAC or cluster-scoped objects, and
+# nothing in staging or production. Reading Secrets in these namespaces adds nothing to what
+# creating pods there already allows; preflight.py needs it to check that keys are non-empty.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-deployer
+  namespace: ems-development
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [services, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, secrets, resourcequotas, limitranges]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, httproutes]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [get, list, watch, create, update, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-deployer
+  namespace: ems-development
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-deployer
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-deployer@GCP_PROJECT.iam.gserviceaccount.com
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-deployer
+  namespace: ems-development-postgres
+rules:
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-deployer
+  namespace: ems-development-postgres
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-deployer
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-deployer@GCP_PROJECT.iam.gserviceaccount.com
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-deployer
+  namespace: ems-development-rabbitmq
+rules:
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-deployer
+  namespace: ems-development-rabbitmq
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-deployer
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-deployer@GCP_PROJECT.iam.gserviceaccount.com
+---
+# preflight.py --context: the Sealed Secrets controller's health and public certificate, and the
+# sync status of every SealedSecret (it lists them cluster-wide).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-deployer-preflight
+  namespace: kube-system
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [sealed-secrets-controller]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [services, services/proxy]
+    resourceNames: [sealed-secrets-controller, "http:sealed-secrets-controller:"]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-deployer-preflight
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-deployer-preflight
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-deployer@GCP_PROJECT.iam.gserviceaccount.com
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ems-deployer-sealedsecrets-reader
+rules:
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ems-deployer-development-sealedsecrets-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ems-deployer-sealedsecrets-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-deployer@GCP_PROJECT.iam.gserviceaccount.com
