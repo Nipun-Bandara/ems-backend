@@ -1,4 +1,4 @@
-# Continuous delivery: build once, deploy development
+# Continuous delivery: build once, deploy development, promote to staging
 
 Every merge into `development`, in either repository, produces a **release manifest**: both
 repositories' commit SHAs, every deployable image by digest with the SHA it was built from, the
@@ -16,6 +16,7 @@ digests: no image is ever built twice.
 | Deployer permissions | `deploy/release/rbac/deployer.yaml` |
 | Scan baseline | `deploy/release/trivy-baseline.yaml` |
 | Workflow | `.github/workflows/release.yml` (and ems-frontend's) |
+| Staging promotion | `.github/workflows/promote-staging.yml` (and ems-frontend's `promote-staging.yml`, `staging-browser.yml`) |
 | Local rehearsal | `deploy/release/verify/verify.sh` |
 
 ## The flow
@@ -162,6 +163,145 @@ it to be Ready. Failures before 6 change nothing.
 prerequisites). It redeploys `previous.json` without migrations: Flyway runs forward only, so
 every migration must keep the previous release working (expand, then contract: docs/postgres.md).
 
+**Schema compatibility.** Before it changes anything, every deploy (a rollback included) runs
+`release.py compat` against `schema.json` in `ems-release`: per service, the highest Flyway
+version and the highest **contract** migration any recorded release has applied. A release older
+than an applied contract migration is refused, with the forward-fix path (below). `ENVIRONMENT`
+(`development`, the default, or `staging`) picks the overlay, sealed secrets and preflight.
+`HOLD_RECORD=true` stops after the smoke test with the release in `pending.json` and the lock
+still held, for checks that run elsewhere; `deploy.sh --confirm PROMOTION_JSON` records it (and
+the promotion record beside it), `deploy.sh --abort` restores the recorded release. Both refuse
+unless the lock is held by the same run (`RELEASE_RUN_URL`), and no new deploy starts while a
+release is pending.
+
+### Contract migrations: the `ems:contract` marker
+
+docs/postgres.md asks every migration to keep the release before it working (expand), and to
+remove what old code still reads only in a later release (contract). Mark that second kind with
+a header comment in its first lines:
+
+```sql
+-- ems:contract
+-- drops users.legacy_name: last read by the release before V14's
+ALTER TABLE users DROP COLUMN legacy_name;
+```
+
+(`// ems:contract` in a Java migration.) The release manifest then records it per service
+(`schemas.<service>.contract`), and once it is applied no release that predates it can be
+deployed or rolled back to. Existing migrations are unmarked: none of them removed something a
+recorded release still reads.
+
+**Forward fix** when a rollback is refused (or a contract migration turns out wrong): Flyway does
+not go back. Revert or fix the faulty change on a branch into `development` as a new commit,
+add a new forward migration if the schema itself must change, let its Release succeed in
+development, and promote it. To get older behaviour back, revert the code, not the schema: the
+new release keeps the newer schema and runs the older behaviour.
+
+## Staging: promoting a tested release
+
+Staging never builds anything. It runs a release that already succeeded in development, the
+exact image digests of its manifest, with the staging overlay of the `staging` branch.
+
+```
+PR development → staging (reviewed), in either repository; ems-frontend's merge starts the backend's workflow
+Promote to staging (ems-backend, one at a time: concurrency group deploy-staging)
+  select     newest successful development Release whose backend commit is on backend staging and
+             whose frontend commit is on frontend staging; its release-manifest artifact, copied
+             byte for byte. Holds (no deploy) if either half is not merged yet, or if either staging
+             branch carries image changes that release does not have.
+  provenance the run succeeded, is .github/workflows/release.yml on development of ems-backend
+             (push or dispatch), built the manifest's backend SHA and is the run the manifest names;
+             the manifest is the downloaded artifact (sha256); contracts passed for exactly this
+             pair; every image digest exists in GHCR with the revision label of its source SHA
+  approve    environment "staging": required reviewers approve this release
+  deploy     environment "staging-deploy": WIF → GKE → deploy.sh (ENVIRONMENT=staging,
+             HOLD_RECORD, SMOKE_OPS): migration Jobs, ordered rollout, smoke + operational checks
+  browser    ems-frontend's staging-browser.yml from its staging branch, at the manifest's frontend
+             SHA, against the staging URL: the @staging role-based suite; no cloud credentials
+  finalize   browser passed → deploy.sh --confirm with the promotion record; anything else →
+             deploy.sh --abort (the recorded release is restored) and the run fails
+```
+
+A failed migration, rollout or smoke check fails `deploy`, which restores the recorded release
+itself and leaves nothing pending; a failed browser suite fails `finalize` after restoring. Only
+a fully passed run records the release in `ems-release` (`current.json`) with
+`promotion.json`: release, both SHAs, manifest hash, source run, this run, event, actor,
+approvers (from the run's approvals), the staging commit and the browser result. Evidence kept
+90 days: `promotion-input` (manifest, `source.json`, selection, provenance),
+`staging-deploy-log`, `staging-browser-<release>` (Playwright report and traces) and
+`staging-promotion-<release>`. A manual run (Actions → Promote to staging → Run workflow, from
+`staging`) can name a Release run id to promote instead of the newest.
+
+If `finalize` itself fails (runner lost), the release stays pending with the lock held: re-run
+the failed job (same run, so the same lock holder); `deploy.sh --abort` from that run's URL
+(`RELEASE_RUN_URL`) is the manual equivalent.
+
+### Rollback rehearsal
+
+Run the workflow manually with `mode=rollback-rehearsal` (it needs the same approval). It reads
+staging's `current.json` and `previous.json`, runs `deploy.sh --rollback` (schema check first;
+migrations skipped), then the frontend's `@rehearsal` tests at the previous release's frontend
+SHA (every role signs in; the session refresh/sign-out path; HR opens a vacancy and an employee
+reads it), and then always redeploys the original release. The rehearsal fails if the rollback is
+blocked by a contract migration (the log shows the forward-fix path), if a check fails, or if
+staging does not come back; staging ends on the release it started with either way.
+
+### Staging settings (once, by an administrator)
+
+| Where | What |
+|---|---|
+| ems-backend environment `staging` | required reviewers (turn on "Prevent self-review"); deployment branches: `staging`. Holds no secrets: it is the approval |
+| ems-backend environment `staging-deploy` | deployment branches: `staging`; variables `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT`, `GCP_PROJECT`, `GKE_CLUSTER`, `GKE_LOCATION` of the staging cluster; secrets `EMS_SMOKE_EMAIL`, `EMS_SMOKE_PASSWORD` (a staging smoke account, as for development); `EMS_SMOKE_BOOTSTRAP` only for the first deploy |
+| ems-backend environment `staging-browser` | deployment branches: `staging`; secret `E2E_STAGING_ACCOUNTS` (below). The called frontend workflow reads it from the caller's environment |
+| ems-frontend environment `staging-browser` | the same secret, only for manual runs of `staging-browser.yml` |
+| ems-frontend | `promote-staging.yml` uses the release GitHub App (`EMS_RELEASE_APP_ID`, `EMS_RELEASE_APP_PRIVATE_KEY`) already set for development |
+| Both repositories | branch protection on `staging`: changes only by reviewed PR from `development` |
+
+Workload Identity: a provider (or condition) that admits only
+`assertion.repository == 'Nipun-Bandara/ems-backend' && assertion.environment == 'staging-deploy'`,
+bound to its own service account (`ems-staging-deployer`), and the deployer RBAC in the staging
+namespaces (every name differs from development's, so both can share a cluster):
+
+```bash
+kubectl kustomize deploy/k8s/overlays/staging | deploy/release/release.py objects --admin - | kubectl apply -f -
+sed 's/ems-development/ems-staging/g; s/ems-deployer-development-/ems-deployer-staging-/g;
+     s/ems-deployer-preflight/ems-staging-deployer-preflight/g; s/ems-deployer@/ems-staging-deployer@/g;
+     s/GCP_PROJECT/<project>/g' deploy/release/rbac/deployer.yaml | kubectl apply -f -
+```
+
+The staging overlay maps every image to `ghcr.io/nipun-bandara/ems/*`. Its hosts, endpoints and
+sealed secrets (`deploy/secrets/staging`) are still placeholders from item 53: until an
+administrator fills them, `validate.py --deployable` (and the preflight) refuse the render and
+nothing is deployed.
+
+**Untrusted code never gets deployment credentials.** The workflow has no `pull_request`
+trigger and runs only from `refs/heads/staging`. Cloud credentials exist only in jobs of
+`staging-deploy`, which deploys only from `staging` and which the WIF condition names; the token
+is short-lived and the deployer's RBAC stops at the staging namespaces. The browser job runs the
+frontend's own reviewed `staging` workflow at a commit already merged and released, with the test
+accounts only (no `id-token`, `contents: read`).
+
+### The staging role accounts
+
+The browser suite does not seed or reset staging; five accounts must exist there, created once
+through the deployed frontend and promoted by an administrator, mirroring ems-frontend's
+`e2e/fixtures/accounts.json`:
+
+| Role key | Role | Notes |
+|---|---|---|
+| `admin` | SYSTEM_ADMIN | |
+| `hr` | HR_MANAGER | |
+| `head` | DEPARTMENT_HEAD | of a test department, with a team and a project |
+| `alice`, `bob` | EMPLOYEE | in that department and team, reporting manager `head`, employee profile with first/last name |
+
+Store them as `E2E_STAGING_ACCOUNTS`:
+`{"password": "...", "accounts": {"admin": {"email": "...", "username": "...", "firstName": "...", "lastName": "..."}, "hr": {...}, "head": {...}, "alice": {...}, "bob": {...}}}`.
+Use addresses on a domain you control and a generated password; they are staging-only test
+identities, never real people's. Before any test runs, the suite signs each one in and stops
+with a clear error if one is missing or lacks its role. The suite adds data on every run (claims,
+goals, letters, vacancies, CV uploads); leave and timesheet tests are not in it because they
+depend on fixed dates and balances.
+
 ## Access to the development cluster (GKE, Workload Identity Federation)
 
 No cluster credential is stored in GitHub. The deploy job asks GitHub for an OIDC token, exchanges
@@ -233,6 +373,13 @@ deploys to a kind cluster standing in for development, as a ServiceAccount bound
 failing migration, a failing rollout with automatic restore, `--rollback`, the lock, the pairing
 rule and the smoke test. Needs Docker, kind, kubectl, Maven, Python 3 with PyYAML, both
 checkouts, and the pinned images listed in its header.
+
+The staging promotion logic (selection and its holds, provenance and its failure cases,
+`deploy.sh`'s pending/confirm/abort record, the schema check and the rollback rehearsal, through
+the workflow's own step scripts) was exercised offline for item 58: a scratch clone with an
+expand and a `-- ems:contract` migration, a GitHub API stub, a scratch registry with labelled
+images, and a fake kubectl recording ConfigMaps and Deployment images. It was not run on a real
+cluster or GitHub.
 
 What it cannot exercise: GitHub itself (triggers, concurrency, environments, artifacts, the
 GitHub App token, the job `if:` conditions), GHCR, Workload Identity Federation and GKE, and the

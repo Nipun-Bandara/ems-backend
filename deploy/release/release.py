@@ -32,9 +32,27 @@
     release.py wave MANIFEST N
         The Deployments of wave N, one per line.
 
+Promotion (docs/cd.md, "Staging"):
+    release.py select --frontend-branch staging [--head REF] [--run ID] --out-dir DIR
+        The development release to promote: the newest successful run of the Release workflow
+        on development whose manifest's backend SHA is in this branch's history and whose
+        frontend SHA is in the frontend's branch, provided neither branch carries image changes
+        newer than it. Downloads its manifest; prints status ready or hold with the reason.
+    release.py provenance MANIFEST SOURCE_JSON
+        Checks a selected manifest against the run that produced it (successful, development,
+        this repository, same backend SHA and run), its contract evidence for exactly this pair,
+        and every image in the registry carrying the source SHA the manifest names.
+    release.py compat TARGET_MANIFEST --schema SCHEMA_JSON
+        May TARGET run against the environment's schema (the high-water mark recorded with its
+        releases)? Blocked when a contract migration newer than TARGET's own migrations has been
+        applied (`-- ems:contract`, docs/postgres.md); prints the forward-fix path.
+    release.py highwater [SCHEMA_JSON] MANIFEST
+        The schema high-water mark after deploying MANIFEST: per service the highest migration
+        and the highest contract migration ever applied.
+
 Registry access: anonymous, or REGISTRY_USERNAME / REGISTRY_PASSWORD. Hosts listed in
 REGISTRY_INSECURE (comma-separated, e.g. localhost:5001) are reached over plain HTTP.
-GitHub API (pair): GITHUB_TOKEN, GITHUB_API_URL.
+GitHub API (pair, select, provenance): GITHUB_TOKEN, GITHUB_API_URL.
 """
 import argparse
 import base64
@@ -48,6 +66,8 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
+import io
 from pathlib import Path
 
 import yaml
@@ -243,22 +263,37 @@ def pair(args):
 
 
 # --- manifest --------------------------------------------------------------------------------
+CONTRACT_MARK = re.compile(r"^\s*(--|//)\s*ems:contract\b", re.M)
+
+
+def _version(v):
+    return tuple(int(x) for x in str(v).split("."))
+
+
 def schemas(sha):
-    """Highest Flyway version per migrating service at the backend SHA: SQL migrations and Java
-    migrations (db/migration under src/main/resources and src/main/java)."""
+    """Per migrating service at the backend SHA: the highest Flyway version (SQL and Java
+    migrations, db/migration under src/main/resources and src/main/java) and the highest
+    *contract* migration, one marked `-- ems:contract` (or `// ems:contract`) in its first lines:
+    a migration that drops or changes what an older release reads (docs/postgres.md)."""
     result = {}
     for image, info in backend_images().items():
         if not info.get("migrates"):
             continue
-        names = []
+        found = []
         for path in ("src/main/resources/db/migration", "src/main/java/db/migration"):
             try:
-                names += git("ls-tree", "--name-only", f"{sha}:{info['module']}/{path}").split()
+                names = git("ls-tree", "--name-only", f"{sha}:{info['module']}/{path}").split()
             except subprocess.CalledProcessError:
-                pass
-        versions = sorted((tuple(int(x) for x in m.group(1).split("_")), m.group(1).replace("_", "."))
-                          for m in (re.match(r"V([0-9_]+)__", n) for n in names) if m)
-        result[image] = {"flyway": versions[-1][1] if versions else None, "migrations": len(versions)}
+                continue
+            for n in names:
+                m = re.match(r"V([0-9_]+)__", n)
+                if m:
+                    head = "\n".join(git("show", f"{sha}:{info['module']}/{path}/{n}").splitlines()[:15])
+                    found.append((_version(m.group(1).replace("_", ".")), m.group(1).replace("_", "."), bool(CONTRACT_MARK.search(head))))
+        found.sort()
+        contracts = [v for _, v, c in found if c]
+        result[image] = {"flyway": found[-1][1] if found else None, "migrations": len(found),
+                         "contract": contracts[-1] if contracts else None}
     return result
 
 
@@ -476,6 +511,190 @@ def wave(args):
             print(image)
 
 
+# --- promotion (staging) ---------------------------------------------------------------------
+RELEASE_WORKFLOW = ".github/workflows/release.yml"
+FRONTEND_IGNORED = re.compile(r"^(docs/|e2e/|\.github/|README|AGENTS|CLAUDE|.*\.md$)")
+
+
+def github_zip(path):
+    """An artifact download: GitHub answers with a redirect to storage that must not get the token."""
+    api = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+
+    req = urllib.request.Request(f"{api}{path}", headers={"Accept": "application/vnd.github+json"})
+    if os.environ.get("GITHUB_TOKEN"):
+        req.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
+    try:
+        resp = urllib.request.build_opener(NoRedirect).open(req, timeout=60)
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303, 307, 308):
+            raise
+        resp = urllib.request.urlopen(e.headers["Location"], timeout=120)
+    return zipfile.ZipFile(io.BytesIO(resp.read()))
+
+
+def frontend_contains(sha, branch):
+    """(contained, image-relevant files changed on the branch since sha) in the frontend repository."""
+    cmp = github(f"/repos/{CONFIG['repositories']['frontend']}/compare/{sha}...{urllib.parse.quote(branch)}")
+    if cmp["status"] not in ("ahead", "identical"):
+        return False, []
+    return True, [f["filename"] for f in cmp.get("files") or [] if not FRONTEND_IGNORED.match(f["filename"])]
+
+
+def release_runs(run_id=None):
+    backend = CONFIG["repositories"]["backend"]
+    if run_id:
+        return [github(f"/repos/{backend}/actions/runs/{run_id}")]
+    wf = Path(RELEASE_WORKFLOW).name
+    return github(f"/repos/{backend}/actions/workflows/{wf}/runs?branch=development&status=success&per_page=50")["workflow_runs"]
+
+
+def run_manifest(run):
+    backend = CONFIG["repositories"]["backend"]
+    arts = [a for a in github(f"/repos/{backend}/actions/runs/{run['id']}/artifacts")["artifacts"]
+            if a["name"] == "release-manifest" and not a.get("expired")]
+    if not arts:
+        return None, None
+    with github_zip(f"/repos/{backend}/actions/artifacts/{arts[0]['id']}/zip") as z:
+        raw = z.read("release-manifest.json")
+    return raw, arts[0]
+
+
+def select(args):
+    head = git("rev-parse", args.head).strip()
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    result = {"status": "hold", "head": head, "frontend_branch": args.frontend_branch}
+    for run in release_runs(args.run):
+        if run.get("conclusion") != "success":
+            result["reason"] = f"run {run['id']} did not succeed ({run.get('conclusion')})"
+            break
+        raw, artifact = run_manifest(run)
+        if raw is None:
+            if args.run:
+                result["reason"] = f"run {run['id']} has no release-manifest artifact (expired or never written)"
+                break
+            continue
+        m = json.loads(raw)
+        bsha, fsha = m["backend"]["sha"], m["frontend"]["sha"]
+        if not is_ancestor(bsha, head):
+            if args.run:
+                result["reason"] = f"release {m['release']}: backend {bsha[:12]} is not merged into this branch yet"
+                break
+            continue
+        contained, front_changes = frontend_contains(fsha, args.frontend_branch)
+        if not contained:
+            # Newest backend release, but the frontend half is not on staging yet: wait for its merge.
+            result["reason"] = (f"release {m['release']}: frontend {fsha[:12]} is not merged into the frontend's "
+                                f"{args.frontend_branch} yet; the promotion waits for that merge")
+            break
+        back_changes = sorted({f for i in backend_images() for f in changed_since(bsha, head, inputs(i))})
+        if back_changes or front_changes:
+            which = (back_changes and f"backend {back_changes[0]}") or f"frontend {front_changes[0]}"
+            result["reason"] = (f"release {m['release']} is the newest successful development release in both branches, "
+                                f"but they carry image changes it does not have (e.g. {which}); "
+                                "promote once development has a successful release of them")
+            break
+        source = {"run_id": run["id"], "run_url": run["html_url"], "head_sha": run["head_sha"], "event": run["event"],
+                  "branch": run["head_branch"], "workflow": run.get("path"), "repository": run["repository"]["full_name"],
+                  "created_at": run["created_at"], "artifact_id": artifact["id"],
+                  "manifest_sha256": hashlib.sha256(raw).hexdigest()}
+        (out / "release-manifest.json").write_bytes(raw)
+        (out / "source.json").write_text(json.dumps(source, indent=2) + "\n")
+        result.update(status="ready", release=m["release"], source=source)
+        break
+    else:
+        result["reason"] = "no successful development release whose backend is merged into this branch"
+    print(json.dumps(result, indent=2))
+    if args.github_output:
+        with open(args.github_output, "a") as f:
+            f.write(f"status={result['status']}\nrelease={result.get('release', '')}\n")
+            f.write(f"reason={result.get('reason', '')}\n")
+    if result["status"] == "hold" and args.require:
+        die(f"hold: {result['reason']}")
+
+
+def provenance(args):
+    raw = Path(args.manifest).read_bytes()
+    m = load(args.manifest)
+    src = json.loads(Path(args.source).read_text())
+    backend = CONFIG["repositories"]["backend"]
+    run = github(f"/repos/{backend}/actions/runs/{src['run_id']}")
+    problems, ok = [], []
+
+    def expect(cond, good, bad):
+        (ok if cond else problems).append(good if cond else bad)
+
+    expect(hashlib.sha256(raw).hexdigest() == src["manifest_sha256"], "manifest is the downloaded artifact",
+           "manifest differs from the artifact that was selected")
+    expect(run.get("conclusion") == "success", f"source run {run['id']} succeeded", f"source run {run['id']} is {run.get('conclusion')}")
+    expect(run.get("path") == RELEASE_WORKFLOW, f"produced by {RELEASE_WORKFLOW}", f"produced by {run.get('path')}")
+    expect(run["repository"]["full_name"] == backend, f"in {backend}", f"in {run['repository']['full_name']}")
+    expect(run.get("head_branch") == "development", "on development", f"on {run.get('head_branch')}")
+    expect(run.get("event") in ("push", "workflow_dispatch"), f"triggered by {run.get('event')}", f"triggered by {run.get('event')}")
+    expect(run.get("head_sha") == m["backend"]["sha"], f"run built backend {m['backend']['sha'][:12]}",
+           f"run built {run.get('head_sha')}, the manifest names {m['backend']['sha']}")
+    expect((m.get("trigger") or {}).get("run") == run["html_url"], "manifest names this run",
+           f"manifest names run {(m.get('trigger') or {}).get('run')}")
+    c = (m.get("evidence") or {}).get("contracts") or {}
+    expect(c.get("result") == "passed" and c.get("backend") == m["backend"]["sha"] and c.get("frontend") == m["frontend"]["sha"],
+           "contracts passed for exactly this backend/frontend pair",
+           f"contract evidence does not cover this pair: {json.dumps(c)}")
+    for image, e in sorted(m["images"].items()):
+        found = resolve(e["image"])
+        expect(bool(found) and found[1] == e["digest"] and found[2].get(REVISION) == e["source"]["sha"],
+               f"{image}: {e['digest'][:19]} in the registry, built from {e['source']['sha'][:12]}",
+               f"{image}: {e['image']} is missing or not built from {e['source']['sha']}"
+               + (f" (label {found[2].get(REVISION)})" if found else ""))
+    for line in ok:
+        print(f"OK    {line}")
+    for line in problems:
+        print(f"FAIL  {line}")
+    if problems:
+        die(f"provenance of release {m['release']} not established ({len(problems)} problem(s))")
+    print(f"provenance of release {m['release']}: {len(ok)} checks passed")
+
+
+def highwater_of(schema, manifest):
+    out = {k: dict(v) for k, v in (schema or {}).items()}
+    for svc, s in (manifest.get("schemas") or {}).items():
+        cur = out.setdefault(svc, {"flyway": None, "contract": None})
+        for key in ("flyway", "contract"):
+            if s.get(key) and (not cur.get(key) or _version(s[key]) > _version(cur[key])):
+                cur[key] = s[key]
+    return out
+
+
+def highwater(args):
+    schema = json.loads(Path(args.schema).read_text()) if args.schema and Path(args.schema).stat().st_size else {}
+    print(json.dumps(highwater_of(schema, load(args.manifest)), indent=2, sort_keys=True))
+
+
+def compat(args):
+    m = load(args.manifest)
+    schema = json.loads(Path(args.schema).read_text()) if Path(args.schema).stat().st_size else {}
+    blocked = []
+    for svc, applied in sorted(schema.items()):
+        mine = (m.get("schemas") or {}).get(svc) or {}
+        contract = applied.get("contract")
+        if contract and (not mine.get("flyway") or _version(contract) > _version(mine["flyway"])):
+            blocked.append(f"{svc}: contract migration V{contract} is applied; release {m['release']} only knows "
+                           f"up to V{mine.get('flyway')} and may read what it removed")
+    if blocked:
+        print("ROLLBACK BLOCKED: the schema is incompatible with release " + m["release"])
+        for b in blocked:
+            print(f"  {b}")
+        print("Forward fix: Flyway runs forward only (docs/postgres.md). Revert or fix the faulty change on a")
+        print("branch into development, let its release succeed there, then promote it (merge development into")
+        print("staging). If an older release's code is what you need, revert its changes as a new commit: the")
+        print("new release keeps the newer schema and runs the older behaviour.")
+        sys.exit(3)
+    print(f"compatible: release {m['release']} can run on this schema (no newer contract migration applied)")
+
+
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -502,6 +721,13 @@ def main(argv):
     g.add_argument("--admin", action="store_true"); g.add_argument("--deploy", action="store_true")
     s.add_argument("file"); s.set_defaults(fn=objects)
     s = sub.add_parser("wave"); s.add_argument("manifest"); s.add_argument("n", type=int); s.set_defaults(fn=wave)
+    s = sub.add_parser("select"); s.add_argument("--head", default="HEAD"); s.add_argument("--frontend-branch", required=True)
+    s.add_argument("--run"); s.add_argument("--out-dir", required=True); s.add_argument("--github-output")
+    s.add_argument("--require", action="store_true", help="exit non-zero on hold"); s.set_defaults(fn=select)
+    s = sub.add_parser("provenance"); s.add_argument("manifest"); s.add_argument("source"); s.set_defaults(fn=provenance)
+    s = sub.add_parser("compat"); s.add_argument("manifest"); s.add_argument("--schema", required=True); s.set_defaults(fn=compat)
+    s = sub.add_parser("highwater"); s.add_argument("schema", nargs="?"); s.add_argument("manifest")
+    s.set_defaults(fn=highwater)
     s = sub.add_parser("schemas"); s.add_argument("--sha", default="HEAD")
     s.set_defaults(fn=lambda a: print(json.dumps(schemas(git("rev-parse", a.sha).strip()), indent=2)))
     args = p.parse_args(argv)

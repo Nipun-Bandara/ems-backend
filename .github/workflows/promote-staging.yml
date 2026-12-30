@@ -1,0 +1,429 @@
+# Promote a tested development release to staging (docs/cd.md, "Staging").
+#
+# Merging development into staging (a reviewed PR, in either repository) starts this workflow;
+# ems-frontend's staging merge starts it through workflow_dispatch. Nothing is built: it picks
+# the newest successful development release whose backend and frontend commits are both merged
+# into staging, checks where that manifest came from, and deploys exactly its image digests
+# with the staging overlay of this branch. The promotion is recorded only if the migrations,
+# rollout, smoke and operational checks and the frontend's role-based browser suite against the
+# staging URL all pass; otherwise staging is put back on the release it had.
+#
+# A manual run with mode=rollback-rehearsal rolls staging back to its previous release (refused
+# when the schema has moved past it: contract migrations, docs/postgres.md), checks sign-in and a
+# core workflow in the browser, and rolls forward again.
+#
+# Credentials: only the jobs in the `staging-deploy` environment (deployments from the staging
+# branch only) receive Google credentials, through Workload Identity Federation; the browser
+# suite gets only the staging test accounts. Pull requests never run this workflow.
+name: Promote to staging
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: promote (default) or rollback-rehearsal
+        type: choice
+        options: [promote, rollback-rehearsal]
+        default: promote
+      release_run:
+        description: promote the manifest of this Release run id instead of the newest eligible one
+        required: false
+      frontend_sha:
+        description: set by ems-frontend's staging merge (informational; selection checks both branches)
+        required: false
+
+# One staging deployment at a time, never cancelled half-way; deploy.sh also holds a lock in
+# the cluster from deploy to record.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_USERNAME: ${{ github.actor }}
+
+jobs:
+  select:
+    name: Select release (${{ inputs.mode || 'promote' }})
+    # Staging deploys from the staging branch only (docs/deployment.md, promotion contract).
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # the Release runs and their release-manifest artifacts
+      packages: read  # provenance: every image digest in GHCR
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      status: ${{ steps.select.outputs.status }}
+      release: ${{ steps.select.outputs.release }}
+      frontend_sha: ${{ steps.select.outputs.frontend_sha }}
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REGISTRY_PASSWORD: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # ancestry: is the release's backend commit merged into staging?
+
+      - name: Tools
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - name: Select
+        id: select
+        env:
+          MODE: ${{ inputs.mode || 'promote' }}
+          RELEASE_RUN: ${{ inputs.release_run }}
+        run: |
+          set -o pipefail
+          echo "mode=$MODE" >>"$GITHUB_OUTPUT"
+          mkdir -p promotion
+          if [ "$MODE" = rollback-rehearsal ]; then
+            echo "status=rehearsal" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          args=(--frontend-branch staging --out-dir promotion --github-output "$GITHUB_OUTPUT")
+          [ -n "$RELEASE_RUN" ] && args+=(--run "$RELEASE_RUN")
+          python3 deploy/release/release.py select "${args[@]}" | tee promotion/select.json
+          if [ "$(python3 -c 'import json; print(json.load(open("promotion/select.json"))["status"])')" = ready ]; then
+            echo "frontend_sha=$(python3 -c 'import json; print(json.load(open("promotion/release-manifest.json"))["frontend"]["sha"])')" >>"$GITHUB_OUTPUT"
+          else
+            reason=$(python3 -c 'import json; print(json.load(open("promotion/select.json"))["reason"])')
+            echo "::notice title=Staging promotion held::$reason"
+            { echo "### Staging promotion held"; echo; echo "$reason"; } >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Provenance
+        if: steps.select.outputs.status == 'ready'
+        run: |
+          set -o pipefail
+          python3 deploy/release/release.py provenance promotion/release-manifest.json promotion/source.json | tee promotion/provenance.txt
+          { echo "### Promoting \`${{ steps.select.outputs.release }}\` to staging"; echo; echo '```'; cat promotion/provenance.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.select.outputs.status == 'ready'
+        with:
+          name: promotion-input
+          path: promotion/
+          retention-days: 90
+
+  approve:
+    name: Approve staging ${{ needs.select.outputs.release || 'rollback rehearsal' }}
+    needs: select
+    if: needs.select.outputs.status == 'ready' || needs.select.outputs.status == 'rehearsal'
+    runs-on: ubuntu-latest
+    # Required reviewers: the approval recorded with the promotion (docs/cd.md).
+    environment:
+      name: staging
+    steps:
+      - run: echo "approved ${{ needs.select.outputs.release || 'rollback rehearsal' }} for staging"
+
+  deploy:
+    name: Deploy to staging (pending record)
+    needs: [select, approve]
+    if: needs.select.outputs.status == 'ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: staging-deploy
+    permissions:
+      contents: read
+      id-token: write  # short-lived Google credentials through Workload Identity Federation
+    outputs:
+      base_url: ${{ steps.deploy.outputs.base_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prerequisites
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOYER: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+          CLUSTER: ${{ vars.GKE_CLUSTER }}
+          LOCATION: ${{ vars.GKE_LOCATION }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          SMOKE_BOOTSTRAP: ${{ vars.EMS_SMOKE_BOOTSTRAP }}
+        run: |
+          missing=""
+          required="WIF_PROVIDER:vars.GCP_WORKLOAD_IDENTITY_PROVIDER DEPLOYER:vars.GCP_DEPLOYER_SERVICE_ACCOUNT
+                    CLUSTER:vars.GKE_CLUSTER LOCATION:vars.GKE_LOCATION PROJECT:vars.GCP_PROJECT"
+          [ "$SMOKE_BOOTSTRAP" = true ] || required="$required SMOKE_EMAIL:secrets.EMS_SMOKE_EMAIL SMOKE_PASSWORD:secrets.EMS_SMOKE_PASSWORD"
+          for v in $required; do
+            [ -n "$(printenv "${v%%:*}")" ] || missing="$missing ${v#*:}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Staging prerequisites missing::set in the 'staging-deploy' environment:$missing (docs/cd.md)"
+            exit 1
+          fi
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: promotion-input
+          path: promotion
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: deploy.sh
+        id: deploy
+        env:
+          ENVIRONMENT: staging
+          HOLD_RECORD: "true"   # recorded by the finalize job once the browser suite passed
+          SMOKE_OPS: "true"
+          EMS_SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          EMS_SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          SMOKE_BOOTSTRAP: ${{ vars.EMS_SMOKE_BOOTSTRAP }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -o pipefail
+          deploy/release/deploy.sh promotion/release-manifest.json 2>&1 | tee deploy.log
+          echo "base_url=${SMOKE_BASE_URL:-https://$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c '
+          import sys, yaml
+          print(next(d["data"]["PUBLIC_HOST"] for d in yaml.safe_load_all(sys.stdin) if d and d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("ems-endpoints")))')}" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-deploy-log
+          path: deploy.log
+          retention-days: 90
+
+  browser:
+    name: Browser suite (staging)
+    needs: [select, deploy]
+    if: needs.deploy.result == 'success'
+    # ems-frontend's own suite, from its protected staging branch, at the manifest's frontend
+    # commit. No cloud credentials: the role-based test accounts only (environment staging-browser).
+    uses: Nipun-Bandara/ems-frontend/.github/workflows/staging-browser.yml@staging
+    with:
+      frontend_sha: ${{ needs.select.outputs.frontend_sha }}
+      base_url: ${{ needs.deploy.outputs.base_url }}
+      grep: "@staging"
+      evidence_name: staging-browser-${{ needs.select.outputs.release }}
+
+  finalize:
+    name: Record promotion (or restore)
+    needs: [select, approve, deploy, browser]
+    if: always() && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging-deploy
+    permissions:
+      contents: read
+      actions: read    # the approvals of this run
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: promotion-input
+          path: promotion
+
+      - name: Promotion record
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BROWSER: ${{ needs.browser.result }}
+          RELEASE: ${{ needs.select.outputs.release }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          def gh(path):
+              req = urllib.request.Request(f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}{path}",
+                                           headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"})
+              return json.load(urllib.request.urlopen(req, timeout=30))
+          approvals = gh(f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/approvals")
+          source = json.load(open("promotion/source.json"))
+          manifest = json.load(open("promotion/release-manifest.json"))
+          record = {
+              "environment": "staging", "release": os.environ["RELEASE"],
+              "backend": manifest["backend"], "frontend": manifest["frontend"],
+              "manifest_sha256": source["manifest_sha256"], "source_run": source["run_url"],
+              "promotion_run": os.environ["RUN_URL"], "event": os.environ["GITHUB_EVENT_NAME"],
+              "actor": os.environ["GITHUB_ACTOR"], "triggering_actor": os.environ.get("GITHUB_TRIGGERING_ACTOR"),
+              "staging_commit": os.environ["GITHUB_SHA"],
+              "approvals": [{"by": a["user"]["login"], "state": a["state"], "comment": a.get("comment") or "",
+                             "environments": [e["name"] for e in a.get("environments", [])]} for a in approvals],
+              "browser_suite": os.environ["BROWSER"],
+          }
+          json.dump(record, open("promotion/promotion.json", "w"), indent=2)
+          print(json.dumps(record, indent=2))
+          EOF
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: Confirm or abort
+        env:
+          ENVIRONMENT: staging
+          BROWSER: ${{ needs.browser.result }}
+          RELEASE: ${{ needs.select.outputs.release }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+          if [ "$BROWSER" = success ]; then
+            deploy/release/deploy.sh --confirm promotion/promotion.json
+            echo "### Promoted \`$RELEASE\` to staging" >>"$GITHUB_STEP_SUMMARY"
+          else
+            deploy/release/deploy.sh --abort
+            echo "::error title=Staging promotion failed::the browser suite did not pass ($BROWSER); staging was restored to its recorded release and $RELEASE was not recorded"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-promotion-${{ needs.select.outputs.release }}
+          path: promotion/
+          retention-days: 90
+
+  rollback-rehearsal:
+    name: Rollback rehearsal (to the previous release)
+    needs: [select, approve]
+    if: needs.select.outputs.status == 'rehearsal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: staging-deploy
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      frontend_sha: ${{ steps.rollback.outputs.frontend_sha }}
+      base_url: ${{ steps.rollback.outputs.base_url }}
+      rolled_back: ${{ steps.rollback.outputs.rolled_back }}
+      attempted: ${{ steps.rollback.outputs.attempted }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: Roll back
+        id: rollback
+        env:
+          ENVIRONMENT: staging
+          SMOKE_OPS: "true"
+          EMS_SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          EMS_SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -o pipefail
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+          mkdir -p rehearsal
+          ns=$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c 'import sys,yaml; print(next(d["metadata"]["name"] for d in yaml.safe_load_all(sys.stdin) if d and d["kind"]=="Namespace"))')
+          kubectl -n "$ns" get configmap ems-release -o 'jsonpath={.data.current\.json}' >rehearsal/original.json
+          kubectl -n "$ns" get configmap ems-release -o 'jsonpath={.data.previous\.json}' >rehearsal/target.json
+          [ -s rehearsal/original.json ] && [ -s rehearsal/target.json ] \
+            || { echo "::error title=Nothing to rehearse::staging has no current and previous release recorded"; exit 1; }
+          host=$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c '
+          import sys, yaml
+          print(next(d["data"]["PUBLIC_HOST"] for d in yaml.safe_load_all(sys.stdin) if d and d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("ems-endpoints")))')
+          {
+            echo "base_url=${SMOKE_BASE_URL:-https://$host}"
+            echo "frontend_sha=$(python3 -c 'import json; print(json.load(open("rehearsal/target.json"))["frontend"]["sha"])')"
+          } >>"$GITHUB_OUTPUT"
+          # From here on, roll-forward runs whatever happens (a no-op if nothing changed).
+          echo "attempted=true" >>"$GITHUB_OUTPUT"
+          deploy/release/deploy.sh --rollback 2>&1 | tee rehearsal/rollback.log
+          echo "rolled_back=true" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-rollback-rehearsal-${{ github.run_id }}
+          path: rehearsal/
+          retention-days: 90
+
+  rehearsal-browser:
+    name: Browser checks on the rolled-back release
+    needs: [rollback-rehearsal]
+    if: needs.rollback-rehearsal.outputs.rolled_back == 'true'
+    uses: Nipun-Bandara/ems-frontend/.github/workflows/staging-browser.yml@staging
+    with:
+      frontend_sha: ${{ needs.rollback-rehearsal.outputs.frontend_sha }}
+      base_url: ${{ needs.rollback-rehearsal.outputs.base_url }}
+      grep: "@rehearsal"
+      evidence_name: staging-rehearsal-browser-${{ github.run_id }}
+
+  roll-forward:
+    name: Roll forward again
+    needs: [rollback-rehearsal, rehearsal-browser]
+    if: always() && needs.rollback-rehearsal.outputs.attempted == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: staging-deploy
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-rollback-rehearsal-${{ github.run_id }}
+          path: rehearsal
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: Roll forward
+        env:
+          ENVIRONMENT: staging
+          SMOKE_OPS: "true"
+          BROWSER: ${{ needs.rehearsal-browser.result }}
+          ROLLED_BACK: ${{ needs.rollback-rehearsal.outputs.rolled_back }}
+          EMS_SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          EMS_SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+          deploy/release/deploy.sh rehearsal/original.json
+          if [ "$ROLLED_BACK" != true ]; then
+            echo "::error title=Rollback rehearsal failed::the rollback did not complete (see its log); staging is back on its original release"
+            exit 1
+          fi
+          if [ "$BROWSER" != success ]; then
+            echo "::error title=Rollback rehearsal failed::the rolled-back release did not pass the browser checks ($BROWSER); staging is back on its original release"
+            exit 1
+          fi
+          echo "### Rollback rehearsal passed; staging is back on its original release" >>"$GITHUB_STEP_SUMMARY"
