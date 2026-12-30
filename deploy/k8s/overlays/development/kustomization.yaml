@@ -129,31 +129,32 @@ patches:
         path: /spec/rules/0/filters/0/responseHeaderModifier/set/0/value
         value: "max-age=86400"
 
-# Image references. Every entry must be a digest before this overlay is deployable
-# (validate.py --deployable). Written by CD with
-#   kustomize edit set image ems/<app>=<registry>/ems/<app>@sha256:<digest>
+# Image references: the registry the release pipeline publishes to (deploy/release/images.yaml,
+# docs/cd.md). The tags inherited from the base are not deployable: deploy/release/release.py
+# render pins every image to the digest named by a release manifest, and validate.py
+# --deployable refuses a render without digests.
 images:
   - name: ems/api-gateway
-    newName: registry.example.invalid/ems/api-gateway
+    newName: ghcr.io/nipun-bandara/ems/api-gateway
   - name: ems/identity-service
-    newName: registry.example.invalid/ems/identity-service
+    newName: ghcr.io/nipun-bandara/ems/identity-service
   - name: ems/employee-service
-    newName: registry.example.invalid/ems/employee-service
+    newName: ghcr.io/nipun-bandara/ems/employee-service
   - name: ems/org-service
-    newName: registry.example.invalid/ems/org-service
+    newName: ghcr.io/nipun-bandara/ems/org-service
   - name: ems/leave-service
-    newName: registry.example.invalid/ems/leave-service
+    newName: ghcr.io/nipun-bandara/ems/leave-service
   - name: ems/timesheet-service
-    newName: registry.example.invalid/ems/timesheet-service
+    newName: ghcr.io/nipun-bandara/ems/timesheet-service
   - name: ems/claim-service
-    newName: registry.example.invalid/ems/claim-service
+    newName: ghcr.io/nipun-bandara/ems/claim-service
   - name: ems/recruitment-service
-    newName: registry.example.invalid/ems/recruitment-service
+    newName: ghcr.io/nipun-bandara/ems/recruitment-service
   - name: ems/engagement-service
-    newName: registry.example.invalid/ems/engagement-service
+    newName: ghcr.io/nipun-bandara/ems/engagement-service
   - name: ems/document-service
-    newName: registry.example.invalid/ems/document-service
+    newName: ghcr.io/nipun-bandara/ems/document-service
   - name: ems/notification-service
-    newName: registry.example.invalid/ems/notification-service
+    newName: ghcr.io/nipun-bandara/ems/notification-service
   - name: ems/ems-frontend
-    newName: registry.example.invalid/ems/ems-frontend
+    newName: ghcr.io/nipun-bandara/ems/ems-frontend

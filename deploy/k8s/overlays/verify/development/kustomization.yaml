@@ -81,29 +81,29 @@ replicas:
     count: 1
 
 images:
-  - name: registry.example.invalid/ems/api-gateway
+  - name: ghcr.io/nipun-bandara/ems/api-gateway
     newName: ems/api-gateway
-  - name: registry.example.invalid/ems/identity-service
+  - name: ghcr.io/nipun-bandara/ems/identity-service
     newName: ems/identity-service
-  - name: registry.example.invalid/ems/notification-service
+  - name: ghcr.io/nipun-bandara/ems/notification-service
     newName: ems/notification-service
-  - name: registry.example.invalid/ems/employee-service
+  - name: ghcr.io/nipun-bandara/ems/employee-service
     newName: ems/employee-service
-  - name: registry.example.invalid/ems/org-service
+  - name: ghcr.io/nipun-bandara/ems/org-service
     newName: ems/org-service
-  - name: registry.example.invalid/ems/leave-service
+  - name: ghcr.io/nipun-bandara/ems/leave-service
     newName: ems/leave-service
-  - name: registry.example.invalid/ems/timesheet-service
+  - name: ghcr.io/nipun-bandara/ems/timesheet-service
     newName: ems/timesheet-service
-  - name: registry.example.invalid/ems/claim-service
+  - name: ghcr.io/nipun-bandara/ems/claim-service
     newName: ems/claim-service
-  - name: registry.example.invalid/ems/recruitment-service
+  - name: ghcr.io/nipun-bandara/ems/recruitment-service
     newName: ems/recruitment-service
-  - name: registry.example.invalid/ems/engagement-service
+  - name: ghcr.io/nipun-bandara/ems/engagement-service
     newName: ems/engagement-service
-  - name: registry.example.invalid/ems/document-service
+  - name: ghcr.io/nipun-bandara/ems/document-service
     newName: ems/document-service
-  - name: registry.example.invalid/ems/ems-frontend
+  - name: ghcr.io/nipun-bandara/ems/ems-frontend
     newName: ems/ems-frontend
 
 patches:

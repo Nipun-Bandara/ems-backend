@@ -1,0 +1,36 @@
+# Every deployable image of an EMS release and where it comes from (docs/cd.md).
+#
+# release.py reads this file to decide which images a development merge must rebuild, to check
+# that a release manifest names all of them by digest, and to pin the development overlay to
+# those digests. Staging and production promote the same digests (no separate builds).
+#
+#   repository  the source repository (backend = this one, frontend = ems-frontend)
+#   module      Maven module whose directory, and whose shared-module dependencies, are the
+#               image's inputs (backend only)
+#   (the key)   also the name of the Deployment and container that run the image (deploy/k8s)
+#   wave        rollout order: domain services, then the gateway that routes to them, then the
+#               frontend that calls the gateway. Within a wave, Deployments roll in parallel.
+#   migrates    the image carries Flyway migrations (deploy/database/migrate.sh runs them first)
+registry: ghcr.io/nipun-bandara/ems
+repositories:
+  backend: Nipun-Bandara/ems-backend
+  frontend: Nipun-Bandara/ems-frontend
+
+# Changes here rebuild every backend image: the reactor's build definition. A change to a shared
+# module (ems-common) rebuilds every image whose module depends on it, read from its pom.xml.
+build_inputs: [pom.xml, .mvn/, mvnw, mvnw.cmd]
+shared_modules: [ems-common]
+
+images:
+  identity-service:     {repository: backend, module: identity-service, wave: 1, migrates: true}
+  employee-service:     {repository: backend, module: employee-service, wave: 1, migrates: true}
+  org-service:          {repository: backend, module: org-service, wave: 1, migrates: true}
+  leave-service:        {repository: backend, module: leave-service, wave: 1, migrates: true}
+  timesheet-service:    {repository: backend, module: timesheet-service, wave: 1, migrates: true}
+  claim-service:        {repository: backend, module: claim-service, wave: 1, migrates: true}
+  recruitment-service:  {repository: backend, module: recruitment-service, wave: 1, migrates: true}
+  engagement-service:   {repository: backend, module: engagement-service, wave: 1, migrates: true}
+  document-service:     {repository: backend, module: document-service, wave: 1, migrates: true}
+  notification-service: {repository: backend, module: notification-service, wave: 1, migrates: true}
+  api-gateway:          {repository: backend, module: api-gateway, wave: 2, migrates: false}
+  ems-frontend:         {repository: frontend, wave: 3, migrates: false}

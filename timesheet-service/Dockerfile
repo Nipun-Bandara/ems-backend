@@ -17,7 +17,7 @@
 # Shutdown: java is PID 1 (exec form) and receives SIGTERM directly; Spring Boot's graceful
 # shutdown drains in-flight requests within spring.lifecycle.timeout-per-shutdown-phase.
 
-ARG JAVA_IMAGE=eclipse-temurin:21.0.9_10-jre-noble
+ARG JAVA_IMAGE=eclipse-temurin:21.0.13.1_2-jre-noble
 
 FROM ${JAVA_IMAGE} AS layers
 WORKDIR /build

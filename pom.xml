@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.8</version>
+        <version>4.0.11</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -42,6 +42,11 @@
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <spotless.version>3.10.1</spotless.version>
         <palantir-java-format.version>2.97.0</palantir-java-format.version>
+        <!-- Boot 4.0.x still manages amqp-client 5.27.1, which has fixed HIGH vulnerabilities
+             (CVE-2026-63337, -69219, -69220, -75516: fixed by 5.34.0). 5.37.1 is the version Spring
+             Boot 4.1 / Spring AMQP 4.1 ship; same 5.x client API. Drop this once Boot 4.0 manages
+             a fixed version. -->
+        <rabbit-amqp-client.version>5.37.1</rabbit-amqp-client.version>
     </properties>
 
     <dependencyManagement>

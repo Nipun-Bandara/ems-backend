@@ -1,0 +1,212 @@
+# Throwaway dependencies for verify.sh: item 53's (deploy/k8s/overlays/verify/deps.yaml) for the
+# development environment only, with PostgreSQL serving TLS from Secret postgres-tls, because the
+# deployable gate (validate.py) refuses a render whose POSTGRES_SSLMODE does not require TLS.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ems-test-deps
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:17
+        args:
+        - -c
+        - ssl=on
+        - -c
+        - ssl_cert_file=/tls/tls.crt
+        - -c
+        - ssl_key_file=/tls/tls.key
+        env:
+        - name: POSTGRES_USER
+          value: admin
+        - name: POSTGRES_DB
+          value: admin
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: test-deps
+              key: admin-password
+        ports:
+        - containerPort: 5432
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -h
+            - 127.0.0.1
+            - -U
+            - admin
+            - -d
+            - admin
+          periodSeconds: 2
+        volumeMounts:
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+      volumes:
+      - name: tls
+        secret:
+          secretName: postgres-tls
+          defaultMode: 288
+      securityContext:
+        fsGroup: 999
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ems-test-deps
+spec:
+  selector:
+    app: postgres
+  ports:
+  - name: p5432
+    port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels:
+      app: rabbitmq
+  template:
+    metadata:
+      labels:
+        app: rabbitmq
+    spec:
+      containers:
+      - name: rabbitmq
+        image: rabbitmq:4-management
+        env:
+        - name: RABBITMQ_DEFAULT_USER
+          value: admin
+        - name: RABBITMQ_DEFAULT_PASS
+          valueFrom:
+            secretKeyRef:
+              name: test-deps
+              key: admin-password
+        ports:
+        - containerPort: 5672
+        - containerPort: 15672
+        readinessProbe:
+          exec:
+            command:
+            - rabbitmq-diagnostics
+            - -q
+            - ping
+          periodSeconds: 5
+          timeoutSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: ems-test-deps
+spec:
+  selector:
+    app: rabbitmq
+  ports:
+  - name: p5672
+    port: 5672
+  - name: p15672
+    port: 15672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailhog
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels:
+      app: mailhog
+  template:
+    metadata:
+      labels:
+        app: mailhog
+    spec:
+      containers:
+      - name: mailhog
+        image: mailhog/mailhog:v1.0.1
+        ports:
+        - containerPort: 1025
+        - containerPort: 8025
+        readinessProbe:
+          tcpSocket:
+            port: 8025
+          periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailhog
+  namespace: ems-test-deps
+spec:
+  selector:
+    app: mailhog
+  ports:
+  - name: p1025
+    port: 1025
+  - name: p8025
+    port: 8025
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-development
+  namespace: ems-test-deps
+spec:
+  selector:
+    matchLabels:
+      app: redis-development
+  template:
+    metadata:
+      labels:
+        app: redis-development
+    spec:
+      containers:
+      - name: redis-development
+        image: redis:7-alpine
+        args:
+        - redis-server
+        - --save
+        - ''
+        - --appendonly
+        - 'no'
+        ports:
+        - containerPort: 6379
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-development
+  namespace: ems-test-deps
+spec:
+  selector:
+    app: redis-development
+  ports:
+  - name: p6379
+    port: 6379

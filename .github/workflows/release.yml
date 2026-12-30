@@ -1,0 +1,335 @@
+# Build once, deploy development (docs/cd.md).
+#
+# Every merge into development: rebuild, test and scan only the images whose inputs changed
+# (deploy/release/images.yaml; an ems-common change rebuilds every service that depends on it),
+# publish them to GHCR by digest, write a release manifest naming both repositories' SHAs, every
+# image digest, the Flyway schema versions and the evidence, and deploy exactly that manifest to
+# development. ems-frontend's release workflow starts this one (workflow_dispatch) with the
+# frontend image it has just published. Staging and production promote these same digests.
+name: Release
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+    inputs:
+      frontend_sha:
+        description: ems-frontend commit whose image to release (empty = latest from development)
+        required: false
+      frontend_digest:
+        description: digest of that ems-frontend image (sha256:...)
+        required: false
+
+# One release at a time. A newer run waits for the running one; GitHub keeps only the newest
+# waiting run, which is safe because it releases the newest development of both repositories.
+concurrency:
+  group: release-development
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/nipun-bandara/ems
+  REGISTRY_USERNAME: ${{ github.actor }}
+
+jobs:
+  plan:
+    name: Plan (changed images, frontend, pairing)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
+    outputs:
+      rebuild: ${{ steps.plan.outputs.rebuild }}
+      any: ${{ steps.plan.outputs.any }}
+      frontend_ref: ${{ steps.frontend.outputs.ref }}
+      frontend_sha: ${{ steps.frontend.outputs.sha }}
+      pairing: ${{ steps.pair.outputs.status }}
+    env:
+      REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # plan diffs against the commit each published image was built from
+
+      - run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - name: Images to rebuild
+        id: plan
+        run: |
+          python3 deploy/release/release.py plan --github-output "$GITHUB_OUTPUT" | tee plan.json
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          plan = json.load(open("plan.json"))
+          print(f"### Plan for `{plan['head'][:12]}`\n\n| image | rebuild | why |\n|---|---|---|")
+          for name, e in plan["images"].items():
+              print(f"| {name} | {'yes' if e['rebuild'] else 'no'} | {e['reason']} |")
+          EOF
+
+      - name: Frontend image
+        id: frontend
+        env:
+          INPUT_SHA: ${{ inputs.frontend_sha }}
+          INPUT_DIGEST: ${{ inputs.frontend_digest }}
+        run: |
+          if [ -n "$INPUT_DIGEST" ]; then ref="$REGISTRY/ems-frontend@$INPUT_DIGEST"; else ref="$REGISTRY/ems-frontend:development"; fi
+          python3 deploy/release/release.py resolve "$ref" > frontend.json
+          python3 - "$INPUT_SHA" <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, sys
+          f = json.load(open("frontend.json"))
+          if not f:
+              sys.exit("no ems-frontend image is published from development yet: its release workflow publishes one")
+          sha = f["labels"].get("org.opencontainers.image.revision")
+          if sys.argv[1] and sha != sys.argv[1]:
+              sys.exit(f"ems-frontend image {f['digest']} was built from {sha}, not {sys.argv[1]}")
+          print(f"ref={f['repository']}@{f['digest']}\nsha={sha}")
+          EOF
+
+      - name: Paired change
+        id: pair
+        env:
+          EVENT: ${{ github.event_name }}
+          FRONTEND_SHA: ${{ steps.frontend.outputs.sha }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ] && [ -n "$FRONTEND_SHA" ]; then
+            args=(--trigger frontend --sha "$FRONTEND_SHA" --candidate "$GITHUB_SHA")
+          else
+            args=(--trigger backend --sha "$GITHUB_SHA" --candidate "$FRONTEND_SHA")
+          fi
+          python3 deploy/release/release.py pair "${args[@]}" --github-output "$GITHUB_OUTPUT" | tee pairing.json
+          if grep -q '"status": "hold"' pairing.json; then
+            echo "::notice title=Release held::$(python3 -c 'import json; print(json.load(open("pairing.json"))["reason"])')"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: |
+            plan.json
+            pairing.json
+
+  build:
+    name: Build, test, scan, publish
+    needs: plan
+    if: needs.plan.outputs.any == 'true' && needs.plan.outputs.pairing != 'hold'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      TRIVY_CACHE_DIR: ${{ github.workspace }}/.trivy-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The vulnerability databases change daily; one download per day.
+      - id: day
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .trivy-cache
+          key: trivy-db-${{ steps.day.outputs.date }}
+          restore-keys: trivy-db-
+
+      - name: build.sh
+        env:
+          IMAGES: ${{ needs.plan.outputs.rebuild }}
+        run: |
+          mapfile -t images < <(python3 -c 'import json,os; print("\n".join(json.loads(os.environ["IMAGES"])))')
+          deploy/release/build.sh --sha "$GITHUB_SHA" --out out "${images[@]}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build
+          path: |
+            out/built/
+            out/evidence/
+            out/scans/
+            out/maven.log
+          if-no-files-found: ignore
+
+  contracts:
+    name: Contracts (this backend with that frontend)
+    needs: plan
+    if: needs.plan.outputs.pairing != 'hold'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the frontend being released
+        uses: actions/checkout@v4
+        with:
+          repository: Nipun-Bandara/ems-frontend
+          ref: ${{ needs.plan.outputs.frontend_sha }}
+          path: .ems-frontend
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: .ems-frontend/package-lock.json
+
+      # Provider side: every checked-in contract parses, every fixture validates, every field a
+      # consumer reads is declared (the ci.yml contracts job). Consumer side: the frontend's
+      # contracts and generated types are exactly this backend's.
+      - name: Contract checks
+        env:
+          FRONTEND_SHA: ${{ needs.plan.outputs.frontend_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set +e
+          mvn -B -q test -pl ems-common -Dtest=ContractCatalogTest -Dsurefire.failIfNoSpecifiedTests=false -Dspotless.check.skip=true
+          provider=$?
+          (cd .ems-frontend && npm ci --no-audit --no-fund >/dev/null && EMS_BACKEND_DIR="$GITHUB_WORKSPACE" npm run contracts:check -- --require-backend)
+          consumer=$?
+          result=passed; [ $provider -eq 0 ] && [ $consumer -eq 0 ] || result=failed
+          printf '{"result": "%s", "backend": "%s", "frontend": "%s", "provider": "%s", "consumer": "%s", "run": "%s"}\n' \
+            "$result" "$GITHUB_SHA" "$FRONTEND_SHA" "$([ $provider -eq 0 ] && echo passed || echo failed)" \
+            "$([ $consumer -eq 0 ] && echo passed || echo failed)" "$RUN_URL" > contracts.json
+          cat contracts.json
+          [ "$result" = passed ]
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contracts
+          path: contracts.json
+
+  manifest:
+    name: Release manifest
+    needs: [plan, build, contracts]
+    if: >-
+      always() && needs.plan.result == 'success' && needs.plan.outputs.pairing != 'hold' &&
+      needs.contracts.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      release: ${{ steps.assemble.outputs.release }}
+    env:
+      REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Assemble
+        id: assemble
+        env:
+          FRONTEND_REF: ${{ needs.plan.outputs.frontend_ref }}
+          FRONTEND_SHA: ${{ needs.plan.outputs.frontend_sha }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RELEASE_EVENT: ${{ github.event_name }}
+        run: |
+          evidence=(--evidence contracts=artifacts/contracts/contracts.json)
+          for e in tests scans; do
+            if [ -f "artifacts/build/evidence/$e.json" ]; then evidence+=(--evidence "$e=artifacts/build/evidence/$e.json"); fi
+          done
+          python3 deploy/release/release.py assemble --backend-sha "$GITHUB_SHA" \
+            --frontend-ref "$FRONTEND_REF" --frontend-sha "$FRONTEND_SHA" \
+            --built artifacts/build/built --pairing artifacts/plan/pairing.json "${evidence[@]}" --out release-manifest.json
+          python3 deploy/release/release.py validate release-manifest.json
+          echo "release=$(python3 -c 'import json; print(json.load(open("release-manifest.json"))["release"])')" >> "$GITHUB_OUTPUT"
+          { echo '### Release manifest'; echo; echo '```json'; cat release-manifest.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          path: release-manifest.json
+          retention-days: 90
+
+  deploy:
+    name: Deploy development
+    needs: manifest
+    if: always() && needs.manifest.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Protected environment: holds the smoke account and the cluster coordinates; deployments
+    # from development only (docs/cd.md).
+    environment:
+      name: development
+    permissions:
+      contents: read
+      id-token: write  # short-lived Google credentials through Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prerequisites
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOYER: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+          CLUSTER: ${{ vars.GKE_CLUSTER }}
+          LOCATION: ${{ vars.GKE_LOCATION }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          SMOKE_BOOTSTRAP: ${{ vars.EMS_SMOKE_BOOTSTRAP }}
+        run: |
+          missing=""
+          required="WIF_PROVIDER:vars.GCP_WORKLOAD_IDENTITY_PROVIDER DEPLOYER:vars.GCP_DEPLOYER_SERVICE_ACCOUNT
+                    CLUSTER:vars.GKE_CLUSTER LOCATION:vars.GKE_LOCATION PROJECT:vars.GCP_PROJECT"
+          # The smoke account exists only after the first release (EMS_SMOKE_BOOTSTRAP, docs/cd.md).
+          [ "$SMOKE_BOOTSTRAP" = true ] || required="$required SMOKE_EMAIL:secrets.EMS_SMOKE_EMAIL SMOKE_PASSWORD:secrets.EMS_SMOKE_PASSWORD"
+          for v in $required; do
+            [ -n "$(printenv "${v%%:*}")" ] || missing="$missing ${v#*:}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Deploy prerequisites missing::set in the 'development' environment:$missing (docs/cd.md)"
+            exit 1
+          fi
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-manifest
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: deploy.sh
+        env:
+          EMS_SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          EMS_SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          SMOKE_BOOTSTRAP: ${{ vars.EMS_SMOKE_BOOTSTRAP }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: deploy/release/deploy.sh release-manifest.json

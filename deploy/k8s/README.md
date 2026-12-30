@@ -64,7 +64,7 @@ mvn -B package -DskipTests                       # all modules, from the repo ro
 docker build -t ems/employee-service:<version> employee-service
 ```
 
-- **Base image:** `eclipse-temurin:21.0.9_10-jre-noble` (JRE only), pinned to a patch
+- **Base image:** `eclipse-temurin:21.0.13.1_2-jre-noble` (JRE only), pinned to a patch
   release through the `JAVA_IMAGE` build argument.
 - **Layers:** the jar is unpacked with Spring Boot's `jarmode=tools extract --layers`, so
   dependencies, the loader, snapshot dependencies (ems-common) and application classes each get
