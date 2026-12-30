@@ -140,6 +140,27 @@ def check_session(http, email, password, anonymous_only=False):
     check(status == 401, "the logged-out refresh token is refused", status)
 
 
+def check_operations(manifest, namespace, http):
+    """The small operational suite (staging): every Deployment fully rolled out and available,
+    no container restarted, and the server-rendered sign-in page served."""
+    for name in manifest["images"]:
+        dep = kubectl_json("-n", namespace, "get", "deployment", name)
+        if not dep:
+            check(False, f"{name}: Deployment exists")
+            continue
+        st, want = dep.get("status", {}), dep["spec"].get("replicas", 1)
+        check(st.get("updatedReplicas", 0) == want and st.get("availableReplicas", 0) == want and not st.get("unavailableReplicas"),
+              f"{name}: {want} replica(s) updated and available", f"updated {st.get('updatedReplicas', 0)}, available {st.get('availableReplicas', 0)}")
+        selector = ",".join(f"{k}={v}" for k, v in dep["spec"]["selector"]["matchLabels"].items())
+        pods = (kubectl_json("-n", namespace, "get", "pods", "-l", selector) or {"items": []})["items"]
+        restarts = {p["metadata"]["name"]: sum(c.get("restartCount", 0) for c in p.get("status", {}).get("containerStatuses", []))
+                    for p in pods}
+        bad = {k: v for k, v in restarts.items() if v}
+        check(not bad, f"{name}: no container restarted", ", ".join(f"{k} restarted {v}x" for k, v in bad.items()))
+    status, _, body = http("GET", "/auth")
+    check(status == 200 and "<html" in (body or "").lower(), "the sign-in page renders (GET /auth)", status)
+
+
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("manifest")
@@ -149,13 +170,16 @@ def main(argv):
     p.add_argument("--cacert")
     p.add_argument("--skip-images", action="store_true")
     p.add_argument("--anonymous-only", action="store_true")
+    p.add_argument("--ops", action="store_true", help="also the operational checks (staging)")
     args = p.parse_args(argv)
     manifest = json.loads(Path(args.manifest).read_text())
     print(f"smoke: release {manifest['release']} in {args.namespace} via {args.base_url}")
     if not args.skip_images:
         check_images(manifest, args.namespace)
-    check_session(Http(args.base_url, args.resolve, args.cacert),
-                  os.environ.get("EMS_SMOKE_EMAIL"), os.environ.get("EMS_SMOKE_PASSWORD"), args.anonymous_only)
+    http = Http(args.base_url, args.resolve, args.cacert)
+    check_session(http, os.environ.get("EMS_SMOKE_EMAIL"), os.environ.get("EMS_SMOKE_PASSWORD"), args.anonymous_only)
+    if args.ops:
+        check_operations(manifest, args.namespace, http)
     failed = RESULTS.count(False)
     print(f"smoke: {len(RESULTS) - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
