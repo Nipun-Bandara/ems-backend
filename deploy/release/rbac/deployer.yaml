@@ -8,7 +8,7 @@
 # Workload Identity Federation (short-lived tokens, no stored key). Its only IAM role is
 # roles/container.clusterViewer, enough to fetch cluster credentials; everything it may do
 # inside the cluster is granted here, in the development namespaces only:
-#   ems-development              the release: workloads, config, routes, policies, migration Jobs,
+#   ems-development              the release: workloads, config, routes, policies, disruption budgets, migration Jobs,
 #                                the deploy lock and release record (ConfigMaps)
 #   ems-development-postgres,    SealedSecrets of the environment's databases and broker logins
 #   ems-development-rabbitmq     (deploy/secrets/development), read by preflight
@@ -41,6 +41,9 @@ rules:
     verbs: [get, list, watch, create, delete]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]   # staging and production keep 2 replicas behind a PDB
     verbs: [get, list, watch, create, update, patch]
   - apiGroups: [gateway.networking.k8s.io]
     resources: [gateways, httproutes]

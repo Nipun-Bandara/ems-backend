@@ -90,8 +90,9 @@ def check(overlay, deployable):
         if not pod.get("securityContext", {}).get("runAsNonRoot"):
             fail(f"Deployment/{dn} does not require a non-root user")
         for c in containers(d):
+            # Init containers run to completion; Kubernetes allows them no such probes.
             for probe in ("startupProbe", "livenessProbe", "readinessProbe"):
-                if probe not in c:
+                if probe not in c and c in d["spec"]["template"]["spec"]["containers"]:
                     fail(f"Deployment/{dn} has no {probe}")
             res = c.get("resources", {})
             if not res.get("requests") or not res.get("limits", {}).get("memory"):
@@ -115,15 +116,16 @@ def check(overlay, deployable):
     gw_from = policies.get("api-gateway-ingress", {}).get("spec", {}).get("ingress", [])
     if any("from" not in rule for rule in gw_from):
         fail("api-gateway accepts ingress from any source")
-    fe_from = policies.get("ems-frontend-ingress", {}).get("spec", {}).get("ingress", [])
-    if any("from" not in rule for rule in fe_from):
-        fail("ems-frontend accepts ingress from any source, not only the ingress controller")
+    for fe in ("ems-frontend", "ems-frontend-assets"):
+        fe_from = policies.get(f"{fe}-ingress", {}).get("spec", {}).get("ingress", [])
+        if any("from" not in rule for rule in fe_from):
+            fail(f"{fe} accepts ingress from any source, not only the ingress controller")
 
-    # Only the frontend is published; browser API calls go through its BFF.
+    # Only the frontend (and its static files) is published; browser API calls go through its BFF.
     for r in kinds.get("HTTPRoute", []):
         for rule in r["spec"].get("rules", []):
             for b in rule.get("backendRefs", []):
-                if b["name"] != "ems-frontend":
+                if b["name"] not in ("ems-frontend", "ems-frontend-assets"):
                     fail(f"HTTPRoute/{r['metadata']['name']} publishes {b['name']}")
     gateways = kinds.get("Gateway", [])
     for g in gateways:

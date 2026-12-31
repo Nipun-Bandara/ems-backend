@@ -22,7 +22,7 @@
         scan baseline, docs/cd.md): a new finding still fails, and so does every baselined one
         once it expires.
     release.py validate MANIFEST
-    release.py render MANIFEST OUT_DIR [--overlay DIR]
+    release.py render MANIFEST OUT_DIR [--overlay DIR] [--previous MANIFEST]
         A kustomization over the development overlay with every image pinned to its digest.
     release.py hold RENDERED_YAML LIVE_DEPLOYMENTS_JSON --wave N
         The render with every Deployment of a later wave kept at its live image (ordered rollout).
@@ -49,6 +49,30 @@ Promotion (docs/cd.md, "Staging"):
     release.py highwater [SCHEMA_JSON] MANIFEST
         The schema high-water mark after deploying MANIFEST: per service the highest migration
         and the highest contract migration ever applied.
+
+Production (docs/release-runbook.md):
+    release.py candidate [--head REF] [--run ID] --out-dir DIR
+        The release candidate for production: the newest successful staging promotion (Promote to
+        staging run whose promotion record shows the browser suite passed) whose manifest's
+        backend SHA is in main's history and frontend SHA in the frontend's main, with no newer
+        image changes on either main. Writes the manifest, its staging and development evidence
+        and candidate.json, including the release tag to create.
+    release.py verify-tag TAG --out-dir DIR
+        A pushed release tag: annotated, on main, named release-<release>, pointing at the commit
+        its candidate run selected for, naming that run and the manifest hash. Downloads the
+        candidate and checks the manifest, the staging promotion and both repositories again.
+    release.py protection ENVIRONMENT [--tag-pattern release-*] [--branch main] [--no-reviewers]
+        The GitHub environment really requires a reviewer (and prevents self-review, no admin
+        bypass) and admits only release tags and main (rollback): what the YAML cannot prove.
+    release.py approved APPROVALS_JSON --environment NAME
+        The run's approvals (GitHub API) include an approval for that environment.
+    release.py sealed-preflight ENVIRONMENT [--context CTX]
+        Pre-approval secret check that reads no Secret: every required catalogue Secret of the
+        environment has a SealedSecret the controller has decrypted (Synced), and the controller
+        is available. Needs only read access to SealedSecrets (rbac/reader.yaml).
+    release.py plan-production MANIFEST --schema SCHEMA_JSON [--current MANIFEST]
+        What deploying MANIFEST changes: images, migrations per service, and whether the current
+        release could still be rolled back to afterwards. Markdown.
 
 Registry access: anonymous, or REGISTRY_USERNAME / REGISTRY_PASSWORD. Hosts listed in
 REGISTRY_INSECURE (comma-separated, e.g. localhost:5001) are reached over plain HTTP.
@@ -466,15 +490,25 @@ def render(args):
             for c in d["spec"]["template"]["spec"]["containers"]:
                 if c["name"] == d["metadata"]["name"]:
                     names[c["name"]] = re.sub(r"(@sha256:[0-9a-f]+|:[^/:@]+)$", "", c["image"])
+        if d and d["kind"] == "Deployment" and d["metadata"]["name"] == ASSETS:
+            for c in d["spec"]["template"]["spec"].get("initContainers", []):
+                if c["name"] == "previous":
+                    names[PREVIOUS_FRONTEND] = re.sub(r"(@sha256:[0-9a-f]+|:[^/:@]+)$", "", c["image"])
     missing = sorted(set(m["images"]) - set(names))
     if missing:
         die(f"{overlay} has no Deployment for: {', '.join(missing)}")
+    images = [{"name": names[image], "newName": DIGEST.match(e["image"])["repo"], "digest": e["digest"]}
+              for image, e in sorted(m["images"].items())]
+    if PREVIOUS_FRONTEND in names:
+        # The asset service also serves the static files of the release live before this one
+        # (--previous); with none (a first deploy), this release's frontend twice.
+        prev = load(args.previous)["images"]["ems-frontend"] if args.previous else m["images"]["ems-frontend"]
+        images.append({"name": names[PREVIOUS_FRONTEND], "newName": DIGEST.match(prev["image"])["repo"], "digest": prev["digest"]})
     kustomization = {
         "apiVersion": "kustomize.config.k8s.io/v1beta1",
         "kind": "Kustomization",
         "resources": [os.path.relpath(overlay, out.resolve())],
-        "images": [{"name": names[image], "newName": DIGEST.match(e["image"])["repo"], "digest": e["digest"]}
-                   for image, e in sorted(m["images"].items())],
+        "images": images,
     }
     (out / "kustomization.yaml").write_text(
         f"# Release {m['release']}: rendered by deploy/release/release.py; do not edit.\n"
@@ -504,11 +538,19 @@ def objects(args):
     sys.stdout.write(yaml.safe_dump_all(docs, sort_keys=False))
 
 
+# The frontend's asset service (deploy/k8s/base/ems-frontend-assets) is no image of its own: it
+# runs the frontend images, holding the static files of this release and the previous one
+# (render --previous). It rolls with wave 1 and must be Ready before the frontend (wave 3).
+ASSETS, ASSETS_WAVE, PREVIOUS_FRONTEND = "ems-frontend-assets", 1, "ems-frontend-previous"
+
+
 def wave(args):
     load(args.manifest)
     for image, info in CONFIG["images"].items():
         if info["wave"] == args.n:
             print(image)
+    if args.n == ASSETS_WAVE:
+        print(ASSETS)
 
 
 # --- promotion (staging) ---------------------------------------------------------------------
@@ -561,6 +603,23 @@ def run_manifest(run):
     with github_zip(f"/repos/{backend}/actions/artifacts/{arts[0]['id']}/zip") as z:
         raw = z.read("release-manifest.json")
     return raw, arts[0]
+
+
+def branch_hold(m, head, frontend_branch):
+    """Why manifest M cannot be promoted onto these branches yet (None: it can)."""
+    bsha, fsha = m["backend"]["sha"], m["frontend"]["sha"]
+    if not is_ancestor(bsha, head):
+        return f"release {m['release']}: backend {bsha[:12]} is not merged into this branch yet"
+    contained, front_changes = frontend_contains(fsha, frontend_branch)
+    if not contained:
+        return (f"release {m['release']}: frontend {fsha[:12]} is not merged into the frontend's "
+                f"{frontend_branch} yet; the promotion waits for that merge")
+    back_changes = sorted({f for i in backend_images() for f in changed_since(bsha, head, inputs(i))})
+    if back_changes or front_changes:
+        which = (back_changes and f"backend {back_changes[0]}") or f"frontend {front_changes[0]}"
+        return (f"release {m['release']} is the newest tested release in both branches, but they carry image "
+                f"changes it does not have (e.g. {which}); promote once a release of them has been tested")
+    return None
 
 
 def select(args):
@@ -658,6 +717,265 @@ def provenance(args):
     print(f"provenance of release {m['release']}: {len(ok)} checks passed")
 
 
+# --- production ----------------------------------------------------------------------------------
+PROMOTE_WORKFLOW = ".github/workflows/promote-staging.yml"
+CANDIDATE_WORKFLOW = ".github/workflows/release-candidate.yml"
+TAG_PREFIX = "release-"
+
+
+def artifact_files(run, prefix, workflow_repo=None):
+    """{name: bytes} of the first unexpired artifact of RUN whose name starts with PREFIX."""
+    repo = workflow_repo or CONFIG["repositories"]["backend"]
+    arts = [a for a in github(f"/repos/{repo}/actions/runs/{run['id']}/artifacts")["artifacts"]
+            if a["name"].startswith(prefix) and not a.get("expired")]
+    if not arts:
+        return None
+    with github_zip(f"/repos/{repo}/actions/artifacts/{arts[0]['id']}/zip") as z:
+        return {Path(n).name: z.read(n) for n in z.namelist() if not n.endswith("/")}
+
+
+def staging_evidence(run):
+    """(manifest bytes, promotion, source, problems) of a staging promotion run."""
+    problems = []
+    backend = CONFIG["repositories"]["backend"]
+    if run.get("conclusion") != "success":
+        problems.append(f"staging run {run['id']} is {run.get('conclusion')}")
+    if run.get("path") != PROMOTE_WORKFLOW or run.get("head_branch") != "staging" or run["repository"]["full_name"] != backend:
+        problems.append(f"run {run['id']} is {run.get('path')} on {run.get('head_branch')} of {run['repository']['full_name']}, "
+                        f"not {PROMOTE_WORKFLOW} on staging of {backend}")
+    files = artifact_files(run, "staging-promotion-")
+    if not files or not {"release-manifest.json", "promotion.json", "source.json"} <= set(files):
+        return None, None, None, problems + [f"staging run {run['id']} kept no promotion record (a rehearsal, or expired)"]
+    raw = files["release-manifest.json"]
+    promotion, source = json.loads(files["promotion.json"]), json.loads(files["source.json"])
+    m = json.loads(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    if promotion.get("browser_suite") != "success":
+        problems.append(f"staging browser suite was {promotion.get('browser_suite')}")
+    if promotion.get("release") != m["release"] or promotion.get("manifest_sha256") != digest or source.get("manifest_sha256") != digest:
+        problems.append("the staging promotion record does not name this exact manifest")
+    if promotion.get("promotion_run") != run["html_url"]:
+        problems.append(f"the promotion record names run {promotion.get('promotion_run')}, not {run['html_url']}")
+    return raw, promotion, source, problems
+
+
+def candidate(args):
+    head = git("rev-parse", args.head).strip()
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    backend = CONFIG["repositories"]["backend"]
+    result = {"status": "hold", "head": head}
+    if args.run:
+        runs = [github(f"/repos/{backend}/actions/runs/{args.run}")]
+    else:
+        wf = Path(PROMOTE_WORKFLOW).name
+        runs = github(f"/repos/{backend}/actions/workflows/{wf}/runs?branch=staging&status=success&per_page=50")["workflow_runs"]
+    for run in runs:
+        raw, promotion, source, problems = staging_evidence(run)
+        if raw is None or problems:
+            if args.run:
+                result["reason"] = "; ".join(problems)
+                break
+            continue
+        m = json.loads(raw)
+        why = branch_hold(m, head, "main")
+        if why:
+            if args.run or is_ancestor(m["backend"]["sha"], head):
+                result["reason"] = why
+                break
+            continue
+        tag = TAG_PREFIX + m["release"]
+        cand = {"release": m["release"], "tag": tag, "main_sha": head, "backend_sha": m["backend"]["sha"],
+                "frontend_sha": m["frontend"]["sha"], "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+                "staging_run_id": run["id"], "staging_run_url": run["html_url"], "staging_promotion": promotion,
+                "development_run_url": source.get("run_url")}
+        (out / "release-manifest.json").write_bytes(raw)
+        (out / "promotion.json").write_text(json.dumps(promotion, indent=2) + "\n")
+        (out / "source.json").write_text(json.dumps(source, indent=2) + "\n")
+        (out / "candidate.json").write_text(json.dumps(cand, indent=2) + "\n")
+        result.update(status="ready", release=m["release"], tag=tag, candidate=cand)
+        break
+    else:
+        result["reason"] = "no successful staging promotion whose backend is merged into main"
+    print(json.dumps(result, indent=2))
+    if args.github_output:
+        with open(args.github_output, "a") as f:
+            f.write(f"status={result['status']}\nrelease={result.get('release', '')}\ntag={result.get('tag', '')}\n")
+            f.write(f"reason={result.get('reason', '')}\n")
+
+
+def tag_message(tag):
+    body = git("for-each-ref", f"refs/tags/{tag}", "--format=%(contents)")
+    return dict(re.findall(r"^([a-z0-9-]+):\s*(\S+)\s*$", body, re.M))
+
+
+def verify_tag(args):
+    tag, out = args.tag, Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    backend = CONFIG["repositories"]["backend"]
+    ok, problems = [], []
+
+    def expect(cond, good, bad):
+        (ok if cond else problems).append(good if cond else bad)
+
+    kind = subprocess.run(["git", "cat-file", "-t", f"refs/tags/{tag}"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+    if kind != "tag":
+        die(f"{tag} is {'a lightweight tag' if kind == 'commit' else 'not a tag'}: release tags are annotated "
+            "(git tag -a, with the lines the candidate run printed)")
+    commit = git("rev-list", "-n", "1", tag).strip()
+    msg = tag_message(tag)
+    expect(is_ancestor(commit, "origin/main"), f"{tag} points at {commit[:12]}, on main", f"{tag} points at {commit[:12]}, which is not on main")
+    run_id = msg.get("candidate-run")
+    if not (run_id and run_id.isdigit()):
+        die(f"{tag}'s message names no candidate-run: create it with the command the candidate run printed")
+    run = github(f"/repos/{backend}/actions/runs/{run_id}")
+    expect(run.get("path") == CANDIDATE_WORKFLOW and run.get("head_branch") == "main" and run.get("conclusion") == "success"
+           and run["repository"]["full_name"] == backend,
+           f"candidate run {run_id}: {CANDIDATE_WORKFLOW} on main, succeeded",
+           f"candidate run {run_id} is {run.get('path')} on {run.get('head_branch')} ({run.get('conclusion')})")
+    files = artifact_files(run, "release-candidate") or {}
+    if "candidate.json" not in files:
+        die(f"candidate run {run_id} has no release-candidate artifact (expired after 90 days?): run the candidate workflow again")
+    cand = json.loads(files["candidate.json"])
+    raw = files["release-manifest.json"]
+    m = json.loads(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    expect(tag == TAG_PREFIX + m["release"] == TAG_PREFIX + cand["release"], f"tag name is release-{m['release']}",
+           f"tag {tag} does not name release {m['release']}")
+    expect(commit == cand["main_sha"], f"tag commit is the one the candidate was selected for",
+           f"tag commit {commit[:12]} is not the candidate's main commit {cand['main_sha'][:12]}")
+    expect(msg.get("manifest-sha256") == digest == cand["manifest_sha256"], "manifest hash: tag = candidate = artifact",
+           f"manifest hash differs: tag {msg.get('manifest-sha256')}, artifact {digest}")
+    expect(msg.get("backend") == m["backend"]["sha"] and msg.get("frontend") == m["frontend"]["sha"],
+           f"tag names backend {m['backend']['sha'][:12]} and frontend {m['frontend']['sha'][:12]}",
+           "tag's backend/frontend lines differ from the manifest")
+    srun = github(f"/repos/{backend}/actions/runs/{cand['staging_run_id']}")
+    sraw, promotion, source, sproblems = staging_evidence(srun)
+    expect(not sproblems and sraw == raw, f"staging promotion run {srun['id']} verified exactly this manifest (browser suite passed)",
+           "staging evidence: " + ("; ".join(sproblems) or "a different manifest"))
+    why = branch_hold(m, commit, "main")
+    expect(why is None, "both repositories' main contain this release and no newer image changes", f"{why}")
+    for line in ok:
+        print(f"OK    {line}")
+    for line in problems:
+        print(f"FAIL  {line}")
+    if problems:
+        die(f"release tag {tag} is not a valid production candidate ({len(problems)} problem(s))")
+    (out / "release-manifest.json").write_bytes(raw)
+    for name in ("candidate.json", "promotion.json", "source.json"):
+        (out / name).write_bytes(files[name])
+    print(f"release tag {tag}: {len(ok)} checks passed")
+
+
+def protection(args):
+    backend = CONFIG["repositories"]["backend"]
+    env = github(f"/repos/{backend}/environments/{args.environment}")
+    problems, ok = [], []
+    rules = {r["type"]: r for r in env.get("protection_rules") or []}
+    reviewers = (rules.get("required_reviewers") or {}).get("reviewers") or []
+    names = [(r.get("reviewer") or {}).get("login") or (r.get("reviewer") or {}).get("slug") for r in reviewers]
+    if args.no_reviewers:
+        ok.append(f"required reviewers: {', '.join(n for n in names if n) or 'none'} (not required here)")
+    else:
+        (ok if reviewers else problems).append(f"required reviewers: {', '.join(n for n in names if n) or 'none'}")
+        (ok if (rules.get("required_reviewers") or {}).get("prevent_self_review") else problems).append(
+            f"prevent self-review: {bool((rules.get('required_reviewers') or {}).get('prevent_self_review'))}")
+        (ok if env.get("can_admins_bypass") is False else problems).append(f"administrators can bypass: {env.get('can_admins_bypass')}")
+    policy = env.get("deployment_branch_policy") or {}
+    if policy.get("custom_branch_policies"):
+        pols = github(f"/repos/{backend}/environments/{args.environment}/deployment-branch-policies")["branch_policies"]
+        tags = sorted(p["name"] for p in pols if p.get("type") == "tag")
+        branches = sorted(p["name"] for p in pols if p.get("type", "branch") == "branch")
+        want = sorted(b for b in [args.branch] if b)
+        (ok if tags == [args.tag_pattern] and branches == want else problems).append(
+            f"deployments allowed from tags {tags or 'none'} and branches {branches or 'none'} "
+            f"(want tag {args.tag_pattern} and branch {', '.join(want) or 'none'})")
+    else:
+        problems.append(f"deployment policy is {json.dumps(policy) if policy else 'any branch or tag'} "
+                        f"(want tag {args.tag_pattern} and branch {args.branch} only)")
+    for line in ok:
+        print(f"OK    {line}")
+    for line in problems:
+        print(f"FAIL  {line}")
+    if problems:
+        die(f"GitHub environment '{args.environment}' is not protected as docs/release-runbook.md requires")
+    print(f"environment {args.environment}: protection verified through the GitHub API")
+
+
+def approved(args):
+    data = json.loads(Path(args.file).read_text())
+    hits = [a for a in data if a.get("state") == "approved"
+            and args.environment in [e.get("name") for e in a.get("environments", [])]]
+    if not hits:
+        die(f"no approval for environment '{args.environment}' in {args.file}: production does not deploy unapproved")
+    print(f"approved for {args.environment} by {', '.join(a['user']['login'] for a in hits)}")
+
+
+def sealed_preflight(args):
+    sys.path.insert(0, str(REPO / "deploy/secrets"))
+    import seal  # noqa: E402  (deploy/secrets/seal.py: the catalogue)
+    ctx = ["--context", args.context] if args.context else []
+
+    def kjson(*a):
+        out = subprocess.run(["kubectl", *ctx, *a, "-o", "json"], capture_output=True, text=True)
+        return json.loads(out.stdout) if out.returncode == 0 else None
+
+    catalogue = seal.load_catalogue()
+    bad = 0
+    ctrl = kjson("-n", seal.CONTROLLER_NS, "get", "deploy", seal.CONTROLLER)
+    ready = bool(ctrl) and (ctrl.get("status") or {}).get("availableReplicas", 0) >= 1
+    print(f"{'OK     ' if ready else 'FAIL   '} sealed-secrets controller {seal.CONTROLLER_NS}/{seal.CONTROLLER} available")
+    bad += not ready
+    sealed = {}
+    for ns in sorted(set(catalogue["environments"][args.environment].values())):
+        for item in (kjson("-n", ns, "get", "sealedsecrets") or {"items": []})["items"]:
+            synced = next((c for c in (item.get("status") or {}).get("conditions", []) if c["type"] == "Synced"), {})
+            sealed[(ns, item["metadata"]["name"])] = synced.get("status") == "True"
+    for e in seal.entries(catalogue, args.environment):
+        if not e["is_required"]:
+            continue
+        state = sealed.get((e["namespace"], e["name"]))
+        label = "OK     " if state else ("FAIL   " if state is False else "MISSING")
+        print(f"{label} SealedSecret {e['namespace']}/{e['name']}" + ("" if state else " (not decrypted)" if state is False else " (absent)"))
+        bad += not state
+    if bad:
+        die(f"{bad} secret prerequisite(s) of {args.environment} are not in place")
+
+
+def plan_production(args):
+    m = load(args.manifest)
+    cur = load(args.current) if args.current else None
+    schema = json.loads(Path(args.schema).read_text()) if Path(args.schema).exists() and Path(args.schema).stat().st_size else {}
+    print(f"### Release `{m['release']}`\n")
+    print(f"- backend `{m['backend']['sha']}`, frontend `{m['frontend']['sha']}`")
+    print(f"- live: `{cur['release'] if cur else 'none'}`\n")
+    print("| Image | Live digest | New digest | Built from |\n|---|---|---|---|")
+    for image, e in sorted(m["images"].items()):
+        old = ((cur or {}).get("images") or {}).get(image, {}).get("digest", "")
+        mark = "unchanged" if old == e["digest"] else f"`{e['digest'][7:19]}`"
+        print(f"| {image} | `{old[7:19] or '-'}` | {mark} | `{e['source']['sha'][:12]}` |")
+    print("\n| Service | Schema now | After | Migrations to run |\n|---|---|---|---|")
+    for svc, s in sorted((m.get("schemas") or {}).items()):
+        now = (schema.get(svc) or {}).get("flyway")
+        new = s.get("flyway")
+        run = ""
+        if new and (not now or _version(new) > _version(now)):
+            run = f"V{_version(now)[0] + 1 if now else 1}..V{new}" + (f" (contract V{s['contract']})" if s.get("contract") and (
+                not (schema.get(svc) or {}).get("contract") or _version(s["contract"]) > _version(schema[svc]["contract"])) else "")
+        print(f"| {svc} | {now or '-'} | {new or '-'} | {run or 'none'} |")
+    print()
+    if cur:
+        after = highwater_of(schema, m)
+        blocked = [svc for svc, a in after.items() if a.get("contract") and
+                   _version(a["contract"]) > _version(((cur.get("schemas") or {}).get(svc) or {}).get("flyway") or "0")]
+        if blocked:
+            print(f"**Rollback compatibility:** after this release, rolling back to `{cur['release']}` is BLOCKED by contract "
+                  f"migrations in {', '.join(blocked)}: a failure after migrations halts instead of restoring; recovery is a forward fix.")
+        else:
+            print(f"**Rollback compatibility:** `{cur['release']}` stays compatible with the schema after this release: a failed "
+                  "rollout restores it automatically, and the operator rollback can return to it.")
+
+
 def highwater_of(schema, manifest):
     out = {k: dict(v) for k, v in (schema or {}).items()}
     for svc, s in (manifest.get("schemas") or {}).items():
@@ -714,7 +1032,8 @@ def main(argv):
     s.add_argument("--out", required=True); s.set_defaults(fn=baseline)
     s = sub.add_parser("validate"); s.add_argument("manifest"); s.set_defaults(fn=validate)
     s = sub.add_parser("render"); s.add_argument("manifest"); s.add_argument("out_dir")
-    s.add_argument("--overlay", default=str(REPO / "deploy/k8s/overlays/development")); s.set_defaults(fn=render)
+    s.add_argument("--overlay", default=str(REPO / "deploy/k8s/overlays/development")); s.add_argument("--previous")
+    s.set_defaults(fn=render)
     s = sub.add_parser("hold"); s.add_argument("rendered"); s.add_argument("live"); s.add_argument("--wave", type=int, required=True)
     s.set_defaults(fn=hold)
     s = sub.add_parser("objects"); g = s.add_mutually_exclusive_group(required=True)
@@ -726,6 +1045,17 @@ def main(argv):
     s.add_argument("--require", action="store_true", help="exit non-zero on hold"); s.set_defaults(fn=select)
     s = sub.add_parser("provenance"); s.add_argument("manifest"); s.add_argument("source"); s.set_defaults(fn=provenance)
     s = sub.add_parser("compat"); s.add_argument("manifest"); s.add_argument("--schema", required=True); s.set_defaults(fn=compat)
+    s = sub.add_parser("candidate"); s.add_argument("--head", default="HEAD"); s.add_argument("--run")
+    s.add_argument("--out-dir", required=True); s.add_argument("--github-output"); s.set_defaults(fn=candidate)
+    s = sub.add_parser("verify-tag"); s.add_argument("tag"); s.add_argument("--out-dir", required=True); s.set_defaults(fn=verify_tag)
+    s = sub.add_parser("protection"); s.add_argument("environment"); s.add_argument("--tag-pattern", default="release-*")
+    s.add_argument("--branch", default="main"); s.add_argument("--no-reviewers", action="store_true")
+    s.set_defaults(fn=protection)
+    s = sub.add_parser("approved"); s.add_argument("file"); s.add_argument("--environment", required=True); s.set_defaults(fn=approved)
+    s = sub.add_parser("sealed-preflight"); s.add_argument("environment"); s.add_argument("--context")
+    s.set_defaults(fn=sealed_preflight)
+    s = sub.add_parser("plan-production"); s.add_argument("manifest"); s.add_argument("--schema", required=True)
+    s.add_argument("--current"); s.set_defaults(fn=plan_production)
     s = sub.add_parser("highwater"); s.add_argument("schema", nargs="?"); s.add_argument("manifest")
     s.set_defaults(fn=highwater)
     s = sub.add_parser("schemas"); s.add_argument("--sha", default="HEAD")

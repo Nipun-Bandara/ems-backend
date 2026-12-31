@@ -25,6 +25,7 @@ resources:
   - document-service
   - notification-service
   - ems-frontend
+  - ems-frontend-assets
   - network-policies
 
 configMapGenerator:
@@ -61,4 +62,8 @@ images:
   - name: ems/notification-service
     newTag: 0.0.1-SNAPSHOT
   - name: ems/ems-frontend
+    newTag: 0.1.0
+  # The previous release's frontend, only for its static files (ems-frontend-assets). No
+  # overlay maps it: release.py render pins it to the live release's frontend digest.
+  - name: ems/ems-frontend-previous
     newTag: 0.1.0

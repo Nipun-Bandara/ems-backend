@@ -1,0 +1,226 @@
+# Test layer for production.sh over the real production overlay (docs/release-runbook.md,
+# "Rehearsal"): the production overlay as committed (namespace, labels, PodDisruptionBudgets,
+# quota, GHCR image names) except for what a laptop needs: the throwaway dependencies in
+# ems-test-deps (plain AMQP, no TLS verification to PostgreSQL), a test host, laptop-sized JVMs
+# and only the services the checks use. Two replicas of identity-service and ems-frontend, so
+# rollouts are rolling (maxSurge 1, maxUnavailable 0) as in production. Secrets are created by
+# production.sh under their catalogued names, as Sealed Secrets would; services do not migrate
+# at startup (deploy/database/migrate.sh runs each release's migration Jobs).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ems-production
+resources:
+  - ../../../k8s/overlays/production
+
+configMapGenerator:
+  - name: ems-endpoints
+    behavior: merge
+    envs:
+      - endpoints.env
+  - name: ems-runtime
+    behavior: merge
+    literals:
+      - SPRING_RABBITMQ_SSL_BUNDLE=
+      - JAVA_TOOL_OPTIONS=-XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k -XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp
+      - SPRING_FLYWAY_ENABLED=false
+
+replacements:
+  - path: replacements.yaml
+
+replicas:
+  - name: api-gateway
+    count: 1
+  - name: identity-service
+    count: 2
+  - name: notification-service
+    count: 1
+  - name: employee-service
+    count: 0
+  - name: org-service
+    count: 0
+  - name: leave-service
+    count: 0
+  - name: timesheet-service
+    count: 0
+  - name: claim-service
+    count: 0
+  - name: recruitment-service
+    count: 0
+  - name: engagement-service
+    count: 0
+  - name: document-service
+    count: 0
+  - name: ems-frontend
+    count: 2
+
+patches:
+  - target:
+      kind: Deployment
+      labelSelector: app.kubernetes.io/component in (gateway,domain-service)
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
+  - target:
+      kind: NetworkPolicy
+      name: egress-postgres
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: postgres
+  - target:
+      kind: NetworkPolicy
+      name: egress-rabbitmq
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/ports
+        value:
+          - protocol: TCP
+            port: 5672
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: rabbitmq
+  - target:
+      kind: NetworkPolicy
+      name: egress-redis
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: redis-development
+  - target:
+      kind: NetworkPolicy
+      name: egress-storage
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: minio-development
+  - target:
+      kind: NetworkPolicy
+      name: egress-smtp
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: ems-test-deps
+            podSelector:
+              matchLabels:
+                app: mailhog
+  # Services this layer runs with fewer than 2 replicas keep no PodDisruptionBudget: production's
+  # deployable gate rightly refuses a PDB over a single replica (it would block node drains).
+  # identity-service and ems-frontend keep theirs (2 replicas, as in production).
+  - target:
+      kind: PodDisruptionBudget
+      name: api-gateway
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: api-gateway
+  - target:
+      kind: PodDisruptionBudget
+      name: notification-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: notification-service
+  - target:
+      kind: PodDisruptionBudget
+      name: employee-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: employee-service
+  - target:
+      kind: PodDisruptionBudget
+      name: org-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: org-service
+  - target:
+      kind: PodDisruptionBudget
+      name: leave-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: leave-service
+  - target:
+      kind: PodDisruptionBudget
+      name: timesheet-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: timesheet-service
+  - target:
+      kind: PodDisruptionBudget
+      name: claim-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: claim-service
+  - target:
+      kind: PodDisruptionBudget
+      name: recruitment-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: recruitment-service
+  - target:
+      kind: PodDisruptionBudget
+      name: engagement-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: engagement-service
+  - target:
+      kind: PodDisruptionBudget
+      name: document-service
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: document-service

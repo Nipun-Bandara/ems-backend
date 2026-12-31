@@ -10,6 +10,10 @@
    smoke account (EMS_SMOKE_EMAIL / EMS_SMOKE_PASSWORD) login sets Secure HttpOnly SameSite=Lax
    access/refresh cookies, /me answers for that account, refresh rotates the refresh cookie,
    logout clears both and the spent refresh token no longer works.
+3. --ops (staging, production): every Deployment fully rolled out with no restarts; signed in,
+   /dashboard and /profile render while an anonymous visitor is sent to /auth; every
+   /_next/static asset those pages reference is served (several tries, so every replica is
+   asked) and cached as immutable: a replica on another frontend build fails it.
 
 Cookies are carried by hand rather than by a cookie jar, so the test sees and checks every
 Set-Cookie attribute. Credentials are read from the environment and never printed.
@@ -18,6 +22,7 @@ Exits 1 on the first failed group, after printing every check.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from http.cookies import SimpleCookie
@@ -74,13 +79,18 @@ class Http:
         if body is not None:
             cmd += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
         cmd.append(self.base + path)
-        out = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True, text=True)
+        # Bodies may be binary (fonts, images among the static assets): decode leniently.
+        out = subprocess.run(cmd, input=json.dumps(body) if body is not None else None, capture_output=True,
+                             text=True, encoding="utf-8", errors="replace")
         if out.returncode != 0:
             return 0, {}, out.stderr.strip()[-200:]
         head = out.stdout.replace("\r", "").strip().split("\n\n")[-1].split("\n")
         status = int(head[0].split()[1])
         set_cookies = {}
+        self.last_headers = {}
         for line in head[1:]:
+            k0, _, v0 = line.partition(":")
+            self.last_headers[k0.strip().lower()] = v0.strip()
             k, _, v = line.partition(":")
             if k.lower() == "set-cookie":
                 c = SimpleCookie()
@@ -93,7 +103,43 @@ class Http:
         return status, set_cookies, out.stderr
 
 
-def check_session(http, email, password, anonymous_only=False):
+ASSET = re.compile(r"""/_next/static/[^"'\s)<>\\]+""")
+
+
+def check_assets(http, pages, rounds=3):
+    """Every /_next/static asset the rendered pages reference is served, immutable, on every try:
+    a replica still running another build (a stuck or partial rollout) answers 404."""
+    assets = sorted({a.replace("&amp;", "&") for html in pages.values() for a in ASSET.findall(html or "")})[:60]
+    if not check(bool(assets), f"the rendered pages ({', '.join(pages)}) reference {len(assets)} static assets", "" if assets else "none found"):
+        return
+    bad, mutable = [], []
+    for a in assets:
+        for _ in range(rounds):
+            status, _, _ = http("GET", a)
+            if status != 200:
+                bad.append(f"{a} {status}")
+                break
+        if "immutable" not in getattr(http, "last_headers", {}).get("cache-control", ""):
+            mutable.append(a)
+    check(not bad, f"all {len(assets)} static assets served on {rounds} tries each (same build on every replica)", "; ".join(bad[:5]))
+    check(not mutable, "static assets are cached as immutable", "; ".join(mutable[:3]))
+
+
+def check_navigation(http, jar):
+    """Server-rendered navigation with the session: protected pages render for it and send an
+    anonymous visitor to the sign-in page."""
+    pages = {}
+    for path in ("/dashboard", "/profile"):
+        status, _, body = http("GET", path, cookies=jar)
+        check(status == 200, f"signed in, {path} renders", status)
+        pages[path] = body
+        status, _, _ = http("GET", path)
+        where = getattr(http, "last_headers", {}).get("location", "")
+        check(status in (302, 303, 307, 308) and "/auth" in where, f"anonymous, {path} redirects to sign-in", f"{status} {where}")
+    return pages
+
+
+def check_session(http, email, password, anonymous_only=False, navigation=False):
     status, _, _ = http("GET", "/healthz")
     if not check(status == 200, "frontend /healthz over HTTPS", status):
         return
@@ -133,6 +179,11 @@ def check_session(http, email, password, anonymous_only=False):
     jar.update({n: c["value"] for n, c in set_cookies.items() if n in names})
     status, _, _ = http("GET", "/api/auth/me", cookies=jar)
     check(status == 200, "/api/auth/me with the refreshed session", status)
+    if navigation:
+        pages = check_navigation(http, jar)
+        status, _, body = http("GET", "/auth")
+        pages["/auth"] = body
+        check_assets(http, pages)
     status, set_cookies, _ = http("POST", "/api/auth/logout", cookies=jar)
     cleared = all(set_cookies.get(n, {}).get("max_age") == "0" for n in names)
     check(200 <= status < 300 and cleared, "logout clears both cookies", status)
@@ -159,6 +210,7 @@ def check_operations(manifest, namespace, http):
         check(not bad, f"{name}: no container restarted", ", ".join(f"{k} restarted {v}x" for k, v in bad.items()))
     status, _, body = http("GET", "/auth")
     check(status == 200 and "<html" in (body or "").lower(), "the sign-in page renders (GET /auth)", status)
+    return body
 
 
 def main(argv):
@@ -170,16 +222,20 @@ def main(argv):
     p.add_argument("--cacert")
     p.add_argument("--skip-images", action="store_true")
     p.add_argument("--anonymous-only", action="store_true")
-    p.add_argument("--ops", action="store_true", help="also the operational checks (staging)")
+    p.add_argument("--ops", action="store_true",
+                   help="also the operational checks: rollout state, restarts, signed-in navigation, static assets")
     args = p.parse_args(argv)
     manifest = json.loads(Path(args.manifest).read_text())
     print(f"smoke: release {manifest['release']} in {args.namespace} via {args.base_url}")
     if not args.skip_images:
         check_images(manifest, args.namespace)
     http = Http(args.base_url, args.resolve, args.cacert)
-    check_session(http, os.environ.get("EMS_SMOKE_EMAIL"), os.environ.get("EMS_SMOKE_PASSWORD"), args.anonymous_only)
+    check_session(http, os.environ.get("EMS_SMOKE_EMAIL"), os.environ.get("EMS_SMOKE_PASSWORD"), args.anonymous_only,
+                  navigation=args.ops)
     if args.ops:
-        check_operations(manifest, args.namespace, http)
+        auth = check_operations(manifest, args.namespace, http)
+        if args.anonymous_only:
+            check_assets(http, {"/auth": auth})
     failed = RESULTS.count(False)
     print(f"smoke: {len(RESULTS) - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)

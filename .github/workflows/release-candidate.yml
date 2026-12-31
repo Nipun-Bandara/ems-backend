@@ -1,0 +1,121 @@
+# Production release candidate (docs/release-runbook.md).
+#
+# A merge of staging into main (a reviewed PR, in either repository; ems-frontend's merge
+# starts this through workflow_dispatch) selects the release that staging verified: the newest
+# successful "Promote to staging" run whose promotion record shows the browser suite passed and
+# whose backend and frontend commits are both on main, with no newer image changes on either
+# main. Nothing is built or deployed. The run checks that release's development provenance
+# again (every digest in GHCR, built from the commits the manifest names), keeps the candidate
+# (manifest, staging promotion record, development source) as an artifact, and prints the
+# annotated tag a release manager pushes to start production delivery (release-production.yml).
+# The tag names the manifest, so it can never pick up another repository's latest image.
+name: Release candidate
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      staging_run:
+        description: use the promotion of this "Promote to staging" run id instead of the newest eligible one
+        required: false
+      frontend_sha:
+        description: set by ems-frontend's main merge (informational; selection checks both branches)
+        required: false
+
+concurrency:
+  group: release-candidate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_USERNAME: ${{ github.actor }}
+
+jobs:
+  candidate:
+    name: Select the staging-verified release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # Promote to staging runs and their promotion artifacts
+      packages: read  # every image digest in GHCR
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REGISTRY_PASSWORD: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # ancestry: is the release's backend commit on main?
+
+      - name: Tools
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - name: Select
+        id: select
+        env:
+          STAGING_RUN: ${{ inputs.staging_run }}
+        run: |
+          set -o pipefail
+          args=(--out-dir candidate --github-output "$GITHUB_OUTPUT")
+          [ -n "$STAGING_RUN" ] && args+=(--run "$STAGING_RUN")
+          python3 deploy/release/release.py candidate "${args[@]}" | tee select.json
+          if [ "$(python3 -c 'import json; print(json.load(open("select.json"))["status"])')" != ready ]; then
+            reason=$(python3 -c 'import json; print(json.load(open("select.json"))["reason"])')
+            echo "::notice title=No production candidate::$reason"
+            { echo "### No production candidate"; echo; echo "$reason"; } >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Development provenance
+        if: steps.select.outputs.status == 'ready'
+        run: |
+          set -o pipefail
+          python3 deploy/release/release.py provenance candidate/release-manifest.json candidate/source.json | tee candidate/provenance.txt
+
+      - name: Candidate and release tag
+        if: steps.select.outputs.status == 'ready'
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 - <<'EOF' | tee candidate/summary.md >>"$GITHUB_STEP_SUMMARY"
+          import json, os
+          c = json.load(open("candidate/candidate.json"))
+          m = json.load(open("candidate/release-manifest.json"))
+          p = c["staging_promotion"]
+          print(f"### Production candidate `{c['release']}`\n")
+          print(f"- backend `{m['backend']['sha']}`, frontend `{m['frontend']['sha']}` (main at `{c['main_sha'][:12]}`)")
+          print(f"- manifest sha256 `{c['manifest_sha256']}`")
+          print(f"- built and tested in development: {c['development_run_url']}")
+          print(f"- verified in staging: {c['staging_run_url']} (browser suite {p.get('browser_suite')}, approved by "
+                f"{', '.join(a['by'] for a in p.get('approvals', [])) or 'nobody recorded'})\n")
+          print("| Image | Digest | Built from |\n|---|---|---|")
+          for name, e in sorted(m["images"].items()):
+              print(f"| {name} | `{e['digest']}` | `{e['source']['sha'][:12]}` |")
+          print("\n| Service | Flyway | Contract |\n|---|---|---|")
+          for svc, s in sorted(m["schemas"].items()):
+              print(f"| {svc} | {s.get('flyway')} | {s.get('contract') or '-'} |")
+          print("\n**To start production delivery**, a release manager pushes this annotated tag (the production")
+          print("environment still requires a reviewer's approval after the pre-approval plan):\n")
+          print("```bash")
+          print("git fetch origin main")
+          print(f"git tag -a {c['tag']} {c['main_sha']} -F - <<'TAG'")
+          print(f"EMS production release {c['release']}")
+          print()
+          print(f"release: {c['release']}")
+          print(f"candidate-run: {os.environ['RUN_ID']}")
+          print(f"manifest-sha256: {c['manifest_sha256']}")
+          print(f"backend: {m['backend']['sha']}")
+          print(f"frontend: {m['frontend']['sha']}")
+          print("TAG")
+          print(f"git push origin {c['tag']}")
+          print("```")
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        if: steps.select.outputs.status == 'ready'
+        with:
+          name: release-candidate
+          path: candidate/
+          retention-days: 90

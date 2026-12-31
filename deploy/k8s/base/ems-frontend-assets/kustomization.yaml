@@ -1,0 +1,19 @@
+# The frontend's static assets (/_next/static), served across releases (docs/release-runbook.md,
+# "Frontend during deploy and rollback"). The Gateway routes /_next/static here, not to the
+# frontend pods: during a rolling update two frontend builds sit behind one Service, and a page
+# from one build would otherwise ask a pod of the other for chunks it does not have (404).
+# Each pod holds the static files of two builds, copied from their images at start:
+#   ems/ems-frontend           the release being deployed (pinned like the frontend itself)
+#   ems/ems-frontend-previous  the release live before it (release.py render --previous)
+# Content-hashed file names never collide; the server is the frontend image's own Node.js
+# running serve.js, so no further image is involved.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+configMapGenerator:
+  - name: ems-frontend-assets
+    files:
+      - serve.js

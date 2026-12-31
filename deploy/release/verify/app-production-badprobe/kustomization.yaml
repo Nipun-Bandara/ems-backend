@@ -1,0 +1,16 @@
+# production.sh's simulated bad readiness probe: the production test layer with identity-service
+# probing a health group that does not exist (404), so its new pods never become Ready while
+# the process itself runs. Used for one deploy; the halt must leave the previous pods serving
+# and report no release success.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../app-production
+patches:
+  - target:
+      kind: Deployment
+      name: identity-service
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/readinessProbe/httpGet/path
+        value: /actuator/health/not-a-group

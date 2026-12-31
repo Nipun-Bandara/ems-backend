@@ -117,3 +117,13 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: timesheet-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ems-frontend-assets
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ems-frontend-assets

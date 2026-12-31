@@ -42,6 +42,8 @@ replicas:
     count: 2
   - name: ems-frontend
     count: 2
+  - name: ems-frontend-assets
+    count: 2
   - name: identity-service
     count: 2
 

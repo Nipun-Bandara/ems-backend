@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ems-frontend-assets
+  labels:
+    app.kubernetes.io/name: ems-frontend-assets
+    app.kubernetes.io/component: frontend-assets
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ems-frontend-assets
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

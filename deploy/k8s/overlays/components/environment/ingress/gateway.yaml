@@ -58,6 +58,15 @@ spec:
       backendRefs:
         - name: ems-frontend
           port: 3000
+    # The frontend's static files, of the release being deployed and the one live before it
+    # (deploy/k8s/base/ems-frontend-assets): no chunk 404 while two frontend builds roll.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /_next/static/
+      backendRefs:
+        - name: ems-frontend-assets
+          port: 3000
 ---
 # Plain HTTP only redirects. The session cookies are Secure, so a session never works over it.
 apiVersion: gateway.networking.k8s.io/v1
