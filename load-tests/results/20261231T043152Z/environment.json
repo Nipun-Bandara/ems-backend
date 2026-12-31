@@ -1,0 +1,34 @@
+{
+ "commit": "7f61d5fef447b5609fa67eae63baeced8d18f92d",
+ "dirty": true,
+ "host": {
+  "cpu": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+  "logical_cpus": 4,
+  "mem_total_mib": 7677,
+  "kernel": "7.0.0-56-generic",
+  "mem_available_mib_at_start": 5176
+ },
+ "java": "openjdk version \"21.0.13.1\" 2026-11-17",
+ "docker": "29.10.2",
+ "k6_image": "grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276",
+ "replicas": {
+  "identity": 1,
+  "org": 1,
+  "employee": 1,
+  "leave": 1,
+  "notification": 1,
+  "engagement": 1,
+  "gateway": 1
+ },
+ "jvm_options": "JVM_OPTS=(-Xms128m -Xmx256m -XX:MaxMetaspaceSize=192m -Xss512k -XX:ActiveProcessorCount=1 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom)",
+ "profile": {
+  "ramp": "2m",
+  "steady": "8m",
+  "login_rate_per_s": 2,
+  "login_duration": "2m",
+  "broker_down_at_s": 240,
+  "worker_down_at_s": 420,
+  "outage_s": 30,
+  "disruption": true
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "since": "2026-12-31T04:46:36Z",
+ "invariants": {
+  "entitlements": 42,
+  "negative_balances": 0,
+  "min_available_days": 1.0,
+  "reservation_mismatches": 0,
+  "approved_without_one_debit": 0,
+  "debit_without_approval_net": 0,
+  "duplicate_decisions": 0,
+  "approve_workflows_per_request_gt1": 0,
+  "requests_in_progress": 0,
+  "unfinished_workflows": 0,
+  "outbox_exhausted": {
+   "identity_db": 0,
+   "org_db": 0,
+   "employee_db": 0,
+   "leave_db": 0,
+   "engagement_db": 0,
+   "notification_db": 0
+  },
+  "parked_messages": {},
+  "approved_requests": 446,
+  "approved_without_notice": 0,
+  "duplicate_notices": 0
+ },
+ "failures": [],
+ "settle_seconds": 5.1,
+ "backlog_at_end": {
+  "outbox_unsent": {
+   "identity_db": 0,
+   "org_db": 0,
+   "employee_db": 0,
+   "leave_db": 0,
+   "engagement_db": 0,
+   "notification_db": 0
+  },
+  "queues": {},
+  "unfinished_workflows": 0
+ },
+ "request_states": {
+  "REJECTED": 68,
+  "APPROVED": 446
+ },
+ "workflow_states": {
+  "APPROVED": 446
+ },
+ "latency_ms": {
+  "approval_workflow": {
+   "count": 215,
+   "p50": 2295.884033203125,
+   "p95": 2955.298095703125,
+   "p99": 3016.14990234375,
+   "max": 3021.0791015625
+  },
+  "approval_to_notice": {
+   "count": 215,
+   "p50": 3898.93505859375,
+   "p95": 31566.299072265625,
+   "p99": 38454.597900390625,
+   "max": 57496.70703125
+  }
+ },
+ "run_counts": {
+  "approvals_started": 215,
+  "approved": 215,
+  "failed": 0
+ }
+}

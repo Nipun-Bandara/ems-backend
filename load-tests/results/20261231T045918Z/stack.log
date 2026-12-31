@@ -1,0 +1,49 @@
+ Network ems-load_default Creating 
+ Network ems-load_default Created 
+ Container ems-load-redis Creating 
+ Container ems-load-rabbitmq Creating 
+ Container ems-load-postgres Creating 
+ Container ems-load-minio Creating 
+ Container ems-load-mailhog Creating 
+ Container ems-load-minio Created 
+ Container ems-load-mailhog Created 
+ Container ems-load-rabbitmq Created 
+ Container ems-load-postgres Created 
+ Container ems-load-redis Created 
+ Container ems-load-redis Starting 
+ Container ems-load-mailhog Starting 
+ Container ems-load-minio Starting 
+ Container ems-load-postgres Starting 
+ Container ems-load-rabbitmq Starting 
+ Container ems-load-redis Started 
+ Container ems-load-mailhog Started 
+ Container ems-load-minio Started 
+ Container ems-load-postgres Started 
+ Container ems-load-rabbitmq Started 
+ Container ems-load-rabbitmq Waiting 
+ Container ems-load-redis Waiting 
+ Container ems-load-minio Waiting 
+ Container ems-load-mailhog Waiting 
+ Container ems-load-postgres Waiting 
+ Container ems-load-mailhog Healthy 
+ Container ems-load-redis Healthy 
+ Container ems-load-minio Healthy 
+ Container ems-load-postgres Healthy 
+ Container ems-load-rabbitmq Healthy 
+starting identity
+  identity ready (:47081)
+starting org
+  org ready (:47084)
+starting notification
+  notification ready (:47091)
+starting employee
+  employee ready (:47083)
+starting leave
+  leave ready (:47085)
+starting engagement
+  engagement ready (:47089)
+starting gateway
+  gateway ready (:47080)
+  49 accounts registered and verified
+  roles, department and profiles in place
+  seeded in 35 s: leave year 2027, 42 employees

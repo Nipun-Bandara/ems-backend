@@ -7,8 +7,11 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 100
-      minimum-idle: 30
+      # Sized from the load test (docs/performance.md): at 25 concurrent users a service used
+      # at most 1-2 connections. 10 per replica is what deploy/k8s/README.md sizes PostgreSQL
+      # max_connections for; 100 per replica could exhaust it.
+      maximum-pool-size: 10
+      minimum-idle: 2
       connection-init-sql: "SELECT 1"
       connection-test-query: "SELECT 1"
 
