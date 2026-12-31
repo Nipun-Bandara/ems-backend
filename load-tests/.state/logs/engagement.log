@@ -1,0 +1,1054 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v4.0.11)
+
+2026-12-31T09:57:49.384+05:30  INFO 150766 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : Starting EngagementServiceApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 150766 (/home/nipun/Desktop/ems-new/ems-backend/engagement-service/target/engagement-service-0.0.1-SNAPSHOT.jar started by nipun in /home/nipun/Desktop/ems-new/ems-backend/load-tests/.state/run/engagement)
+2026-12-31T09:57:49.387+05:30  INFO 150766 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : The following 1 profile is active: "development"
+2026-12-31T09:57:50.946+05:30  INFO 150766 --- [engagement-service] [           main] [,,] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-31T09:57:51.015+05:30  INFO 150766 --- [engagement-service] [           main] [,,] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 54 ms. Found 2 JPA repository interfaces.
+2026-12-31T09:57:52.051+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 47089 (http)
+2026-12-31T09:57:52.067+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-31T09:57:52.068+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-31T09:57:52.134+05:30  INFO 150766 --- [engagement-service] [           main] [,,] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 2693 ms
+2026-12-31T09:57:53.288+05:30  INFO 150766 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-31T09:57:53.540+05:30  INFO 150766 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@3d3a28b5
+2026-12-31T09:57:53.542+05:30  INFO 150766 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-31T09:57:53.578+05:30  INFO 150766 --- [engagement-service] [           main] [,,] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:45432/engagement_db (PostgreSQL 17.11)
+2026-12-31T09:57:53.642+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-31T09:57:53.649+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbValidate     : Successfully validated 5 migrations (execution time 00:00.039s)
+2026-12-31T09:57:53.671+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-31T09:57:53.721+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-31T09:57:53.726+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - outbox"
+2026-12-31T09:57:53.766+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - events"
+2026-12-31T09:57:53.796+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "3 - goals todos"
+2026-12-31T09:57:53.813+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "4 - dashboard"
+2026-12-31T09:57:53.829+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "5 - outbox trace context"
+2026-12-31T09:57:53.841+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Successfully applied 5 migrations to schema "public", now at version v5 (execution time 00:00.045s)
+2026-12-31T09:57:53.999+05:30  INFO 150766 --- [engagement-service] [           main] [,,] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-31T09:57:54.128+05:30  INFO 150766 --- [engagement-service] [           main] [,,] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.26.Final
+2026-12-31T09:57:55.176+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-31T09:57:55.272+05:30  INFO 150766 --- [engagement-service] [           main] [,,] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:45432/engagement_db]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.11
+	Default catalog/schema: engagement_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-31T09:57:56.429+05:30  INFO 150766 --- [engagement-service] [           main] [,,] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-31T09:57:56.469+05:30  INFO 150766 --- [engagement-service] [           main] [,,] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-31T09:57:56.647+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-31T09:57:57.233+05:30  WARN 150766 --- [engagement-service] [           main] [,,] .s.a.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: bbe5b42a-e110-4ec7-b032-613b26197b28
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-31T09:57:57.249+05:30  INFO 150766 --- [engagement-service] [           main] [,,] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-31T09:57:59.193+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 47089 (http) with context path '/'
+2026-12-31T09:57:59.291+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 47189 (http)
+2026-12-31T09:57:59.292+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-31T09:57:59.292+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-31T09:57:59.294+05:30  INFO 150766 --- [engagement-service] [           main] [,,] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 97 ms
+2026-12-31T09:57:59.308+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-31T09:57:59.352+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 47189 (http) with context path '/'
+2026-12-31T09:57:59.366+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T09:57:59.433+05:30  INFO 150766 --- [engagement-service] [           main] [,,] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#43cbc87f:0/SimpleConnection@2ff84e42 [delegate=amqp://ems@127.0.0.1:45672/, localPort=57972]
+2026-12-31T09:57:59.519+05:30  INFO 150766 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : Started EngagementServiceApplication in 10.636 seconds (process running for 11.226)
+2026-12-31T09:57:59.663+05:30  INFO 150766 --- [engagement-service] [io-47189-exec-1] [,,] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServletRegistration'
+2026-12-31T09:57:59.663+05:30  INFO 150766 --- [engagement-service] [io-47189-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServletRegistration'
+2026-12-31T09:57:59.665+05:30  INFO 150766 --- [engagement-service] [io-47189-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-31T09:57:59.735+05:30  INFO 150766 --- [engagement-service] [           main] [,,] c.ems.common.messaging.TopologyDeclarer  : Declared the EMS topology on the broker
+2026-12-31T09:57:59.906+05:30  INFO 150766 --- [engagement-service] [           main] [,,] c.e.e.dashboard.DashboardBootstrap       : Dashboard bootstrap fb5fcc0f-5db0-4721-9b10-a63f8dd014cb requested for [SourceProgress[source=claim, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=leave, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=recruitment, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=timesheet, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false]]
+2026-12-31T09:58:05.495+05:30  INFO 150766 --- [engagement-service] [ntContainer#0-1] [,d0335a1d53f9b0bef4bca10a11c13ad4,7d1ba91cb01cdfc7] c.e.e.dashboard.DashboardRebuilds        : Dashboard rebuild fb5fcc0f-5db0-4721-9b10-a63f8dd014cb completed leave; 0 stale rows removed
+2026-12-31T09:59:14.289+05:30  INFO 150766 --- [engagement-service] [io-47089-exec-1] [,,] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-31T09:59:14.289+05:30  INFO 150766 --- [engagement-service] [io-47089-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-31T09:59:14.290+05:30  INFO 150766 --- [engagement-service] [io-47089-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-31T10:01:47.056+05:30  INFO 150766 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Waiting for workers to finish.
+2026-12-31T10:01:47.914+05:30  INFO 150766 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Successfully waited for workers to finish.
+2026-12-31T10:01:47.917+05:30  INFO 150766 --- [engagement-service] [ionShutdownHook] [,,] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-31T10:01:47.922+05:30  INFO 150766 --- [engagement-service] [tomcat-shutdown] [,,] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-31T10:01:47.924+05:30  INFO 150766 --- [engagement-service] [ionShutdownHook] [,,] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-31T10:01:47.926+05:30  INFO 150766 --- [engagement-service] [tomcat-shutdown] [,,] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-31T10:01:47.942+05:30  INFO 150766 --- [engagement-service] [ionShutdownHook] [,,] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-31T10:01:47.944+05:30  INFO 150766 --- [engagement-service] [ionShutdownHook] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-31T10:01:47.946+05:30  INFO 150766 --- [engagement-service] [ionShutdownHook] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v4.0.11)
+
+2026-12-31T10:03:03.189+05:30  INFO 174834 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : Starting EngagementServiceApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 174834 (/home/nipun/Desktop/ems-new/ems-backend/engagement-service/target/engagement-service-0.0.1-SNAPSHOT.jar started by nipun in /home/nipun/Desktop/ems-new/ems-backend/load-tests/.state/run/engagement)
+2026-12-31T10:03:03.209+05:30  INFO 174834 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : The following 1 profile is active: "development"
+2026-12-31T10:03:04.899+05:30  INFO 174834 --- [engagement-service] [           main] [,,] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-31T10:03:04.973+05:30  INFO 174834 --- [engagement-service] [           main] [,,] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 61 ms. Found 2 JPA repository interfaces.
+2026-12-31T10:03:06.153+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 47089 (http)
+2026-12-31T10:03:06.176+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-31T10:03:06.177+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-31T10:03:06.255+05:30  INFO 174834 --- [engagement-service] [           main] [,,] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 2898 ms
+2026-12-31T10:03:07.799+05:30  INFO 174834 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-31T10:03:08.083+05:30  INFO 174834 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@3d3a28b5
+2026-12-31T10:03:08.085+05:30  INFO 174834 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-31T10:03:08.125+05:30  INFO 174834 --- [engagement-service] [           main] [,,] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:45432/engagement_db (PostgreSQL 17.11)
+2026-12-31T10:03:08.182+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-31T10:03:08.185+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbValidate     : Successfully validated 5 migrations (execution time 00:00.032s)
+2026-12-31T10:03:08.201+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-31T10:03:08.250+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-31T10:03:08.255+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - outbox"
+2026-12-31T10:03:08.284+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - events"
+2026-12-31T10:03:08.306+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "3 - goals todos"
+2026-12-31T10:03:08.329+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "4 - dashboard"
+2026-12-31T10:03:08.342+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "5 - outbox trace context"
+2026-12-31T10:03:08.350+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Successfully applied 5 migrations to schema "public", now at version v5 (execution time 00:00.035s)
+2026-12-31T10:03:08.488+05:30  INFO 174834 --- [engagement-service] [           main] [,,] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-31T10:03:08.582+05:30  INFO 174834 --- [engagement-service] [           main] [,,] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.26.Final
+2026-12-31T10:03:09.305+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-31T10:03:09.410+05:30  INFO 174834 --- [engagement-service] [           main] [,,] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:45432/engagement_db]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.11
+	Default catalog/schema: engagement_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-31T10:03:10.804+05:30  INFO 174834 --- [engagement-service] [           main] [,,] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-31T10:03:10.851+05:30  INFO 174834 --- [engagement-service] [           main] [,,] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-31T10:03:11.027+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-31T10:03:12.254+05:30  WARN 174834 --- [engagement-service] [           main] [,,] .s.a.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: 9f9b0b33-0c99-499e-9723-39bf0a6fdba7
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-31T10:03:12.291+05:30  INFO 174834 --- [engagement-service] [           main] [,,] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-31T10:03:13.943+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 47089 (http) with context path '/'
+2026-12-31T10:03:14.071+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 47189 (http)
+2026-12-31T10:03:14.072+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-31T10:03:14.072+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-31T10:03:14.076+05:30  INFO 174834 --- [engagement-service] [           main] [,,] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 127 ms
+2026-12-31T10:03:14.098+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-31T10:03:14.154+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 47189 (http) with context path '/'
+2026-12-31T10:03:14.172+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:03:14.248+05:30  INFO 174834 --- [engagement-service] [           main] [,,] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#43cbc87f:0/SimpleConnection@2ff84e42 [delegate=amqp://ems@127.0.0.1:45672/, localPort=40224]
+2026-12-31T10:03:14.339+05:30  INFO 174834 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : Started EngagementServiceApplication in 11.92 seconds (process running for 12.659)
+2026-12-31T10:03:14.527+05:30  INFO 174834 --- [engagement-service] [           main] [,,] c.ems.common.messaging.TopologyDeclarer  : Declared the EMS topology on the broker
+2026-12-31T10:03:14.656+05:30  INFO 174834 --- [engagement-service] [           main] [,,] c.e.e.dashboard.DashboardBootstrap       : Dashboard bootstrap 9c14f545-e182-4e32-a0fe-5164d9f11010 requested for [SourceProgress[source=claim, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=leave, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=recruitment, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=timesheet, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false]]
+2026-12-31T10:03:14.927+05:30  INFO 174834 --- [engagement-service] [io-47189-exec-2] [,,] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServletRegistration'
+2026-12-31T10:03:14.928+05:30  INFO 174834 --- [engagement-service] [io-47189-exec-2] [,,] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServletRegistration'
+2026-12-31T10:03:14.929+05:30  INFO 174834 --- [engagement-service] [io-47189-exec-2] [,,] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-12-31T10:03:20.145+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-1] [,c3d45e2e15aaeb34267792e6fba2e5e2,c98ed9e020a4779c] c.e.e.dashboard.DashboardRebuilds        : Dashboard rebuild 9c14f545-e182-4e32-a0fe-5164d9f11010 completed leave; 0 stale rows removed
+2026-12-31T10:06:30.201+05:30  INFO 174834 --- [engagement-service] [io-47089-exec-1] [,,] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-31T10:06:30.203+05:30  INFO 174834 --- [engagement-service] [io-47089-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-31T10:06:30.206+05:30  INFO 174834 --- [engagement-service] [io-47089-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Completed initialization in 3 ms
+2026-12-31T10:20:38.054+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-1] [6f8d861c-858c-42d7-809e-eb6ba657e9e9,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+com.rabbitmq.client.ShutdownSignalException: connection error; protocol method: #method<connection.close>(reply-code=320, reply-text=CONNECTION_FORCED - broker forced connection closure with reason 'shutdown', class-id=0, method-id=0)
+	at com.rabbitmq.client.impl.AMQConnection.startShutdown(AMQConnection.java:1051) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.shutdown(AMQConnection.java:1041) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.handleConnectionClose(AMQConnection.java:979) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.processControlCommand(AMQConnection.java:934) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$1.processAsync(AMQConnection.java:291) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.handleCompleteInboundCommand(AMQChannel.java:193) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.handleFrame(AMQChannel.java:125) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.readFrame(AMQConnection.java:785) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.access$400(AMQConnection.java:49) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:732) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+
+2026-12-31T10:20:38.121+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-1] [6f8d861c-858c-42d7-809e-eb6ba657e9e9,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@59ea8f1b: tags=[[amq.ctag-yRhwPwZ9F5miFUzh5zS8gg]], channel=Cached Rabbit Channel: PublisherCallbackChannelImpl: AMQChannel(amqp://ems@127.0.0.1:45672/,1), conn: Proxy@439a0f0 Shared Rabbit Connection: SimpleConnection@2ff84e42 [delegate=amqp://ems@127.0.0.1:45672/, localPort=40224], acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:20:38.139+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:38.153+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitTemplate.doExecute(RabbitTemplate.java:2231) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitTemplate.execute(RabbitTemplate.java:2203) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitTemplate.execute(RabbitTemplate.java:2183) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitAdmin.getQueueInfo(RabbitAdmin.java:461) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitAdmin.getQueueProperties(RabbitAdmin.java:445) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer.attemptDeclarations(AbstractMessageListenerContainer.java:1982) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer.redeclareElementsIfNecessary(AbstractMessageListenerContainer.java:1946) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1512) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 12 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 17 common frames omitted
+Caused by: java.io.EOFException
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:297) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:20:38.159+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:43.168+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.io.EOFException
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:297) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:20:43.168+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@4507603e: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:20:43.170+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:43.171+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:20:43.171+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:20:43.171+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:43.172+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:20:48.175+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:20:48.177+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@7bab84e5: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:20:48.179+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:48.181+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:20:48.181+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:48.181+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:20:53.184+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:20:53.185+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@41420d8b: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:20:53.187+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:53.188+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:20:53.189+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:20:53.189+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:53.190+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:20:58.193+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:20:58.194+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@3cfd65bb: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:20:58.196+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:58.197+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:20:58.197+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:20:58.198+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:20:58.199+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:21:03.202+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:21:03.203+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@6aa9ac99: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:21:03.205+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:21:03.206+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:21:03.207+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:21:03.207+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:21:03.210+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:21:08.213+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:21:08.214+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@7fbc280: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:21:08.215+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:21:08.216+05:30 ERROR 174834 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:21:08.216+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:21:08.216+05:30  WARN 174834 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:21:13.220+05:30  WARN 174834 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:21:13.223+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@4ba0110d: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:21:13.228+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-9] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:21:13.250+05:30  INFO 174834 --- [engagement-service] [ntContainer#0-9] [,,] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#43cbc87f:15/SimpleConnection@1ea4e7e4 [delegate=amqp://ems@127.0.0.1:45672/, localPort=38174]
+2026-12-31T10:27:26.916+05:30  INFO 174834 --- [engagement-service] [tContainer#0-10] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Waiting for workers to finish.
+2026-12-31T10:27:27.094+05:30  INFO 174834 --- [engagement-service] [tContainer#0-10] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Successfully waited for workers to finish.
+2026-12-31T10:27:27.098+05:30  INFO 174834 --- [engagement-service] [ionShutdownHook] [,,] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-31T10:27:27.103+05:30  INFO 174834 --- [engagement-service] [tomcat-shutdown] [,,] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-31T10:27:27.106+05:30  INFO 174834 --- [engagement-service] [ionShutdownHook] [,,] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-31T10:27:27.107+05:30  INFO 174834 --- [engagement-service] [tomcat-shutdown] [,,] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-31T10:27:27.136+05:30  INFO 174834 --- [engagement-service] [ionShutdownHook] [,,] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-31T10:27:27.140+05:30  INFO 174834 --- [engagement-service] [ionShutdownHook] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-31T10:27:27.142+05:30  INFO 174834 --- [engagement-service] [ionShutdownHook] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v4.0.11)
+
+2026-12-31T10:30:31.331+05:30  INFO 277194 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : Starting EngagementServiceApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 277194 (/home/nipun/Desktop/ems-new/ems-backend/engagement-service/target/engagement-service-0.0.1-SNAPSHOT.jar started by nipun in /home/nipun/Desktop/ems-new/ems-backend/load-tests/.state/run/engagement)
+2026-12-31T10:30:31.336+05:30  INFO 277194 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : The following 1 profile is active: "development"
+2026-12-31T10:30:33.048+05:30  INFO 277194 --- [engagement-service] [           main] [,,] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-31T10:30:33.132+05:30  INFO 277194 --- [engagement-service] [           main] [,,] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 72 ms. Found 2 JPA repository interfaces.
+2026-12-31T10:30:34.770+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 47089 (http)
+2026-12-31T10:30:34.819+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-31T10:30:34.820+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-31T10:30:34.965+05:30  INFO 277194 --- [engagement-service] [           main] [,,] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 3518 ms
+2026-12-31T10:30:36.672+05:30  INFO 277194 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-31T10:30:36.955+05:30  INFO 277194 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@3d3a28b5
+2026-12-31T10:30:36.958+05:30  INFO 277194 --- [engagement-service] [           main] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-31T10:30:37.005+05:30  INFO 277194 --- [engagement-service] [           main] [,,] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:45432/engagement_db (PostgreSQL 17.11)
+2026-12-31T10:30:37.087+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-31T10:30:37.094+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbValidate     : Successfully validated 5 migrations (execution time 00:00.043s)
+2026-12-31T10:30:37.111+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-31T10:30:37.164+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-31T10:30:37.170+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "1 - outbox"
+2026-12-31T10:30:37.211+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "2 - events"
+2026-12-31T10:30:37.245+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "3 - goals todos"
+2026-12-31T10:30:37.265+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "4 - dashboard"
+2026-12-31T10:30:37.286+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "5 - outbox trace context"
+2026-12-31T10:30:37.298+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.f.core.internal.command.DbMigrate      : Successfully applied 5 migrations to schema "public", now at version v5 (execution time 00:00.060s)
+2026-12-31T10:30:37.482+05:30  INFO 277194 --- [engagement-service] [           main] [,,] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-31T10:30:37.609+05:30  INFO 277194 --- [engagement-service] [           main] [,,] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.2.26.Final
+2026-12-31T10:30:38.717+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-31T10:30:38.961+05:30  INFO 277194 --- [engagement-service] [           main] [,,] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:45432/engagement_db]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.11
+	Default catalog/schema: engagement_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-31T10:30:41.663+05:30  INFO 277194 --- [engagement-service] [           main] [,,] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-31T10:30:41.711+05:30  INFO 277194 --- [engagement-service] [           main] [,,] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-31T10:30:41.873+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-31T10:30:42.576+05:30  WARN 277194 --- [engagement-service] [           main] [,,] .s.a.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: d16de195-ce87-4459-b333-5ca825c8e855
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-31T10:30:42.597+05:30  INFO 277194 --- [engagement-service] [           main] [,,] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-31T10:30:44.782+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 47089 (http) with context path '/'
+2026-12-31T10:30:44.887+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 47189 (http)
+2026-12-31T10:30:44.888+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-31T10:30:44.888+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-31T10:30:44.891+05:30  INFO 277194 --- [engagement-service] [           main] [,,] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 105 ms
+2026-12-31T10:30:44.928+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-31T10:30:44.993+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 47189 (http) with context path '/'
+2026-12-31T10:30:45.009+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:30:45.118+05:30  INFO 277194 --- [engagement-service] [           main] [,,] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#43cbc87f:0/SimpleConnection@2ff84e42 [delegate=amqp://ems@127.0.0.1:45672/, localPort=33166]
+2026-12-31T10:30:45.240+05:30  INFO 277194 --- [engagement-service] [           main] [,,] c.e.e.EngagementServiceApplication       : Started EngagementServiceApplication in 14.954 seconds (process running for 15.909)
+2026-12-31T10:30:45.461+05:30  INFO 277194 --- [engagement-service] [           main] [,,] c.ems.common.messaging.TopologyDeclarer  : Declared the EMS topology on the broker
+2026-12-31T10:30:45.605+05:30  INFO 277194 --- [engagement-service] [           main] [,,] c.e.e.dashboard.DashboardBootstrap       : Dashboard bootstrap c0317577-0514-45a2-8ef5-d0d4b91601c3 requested for [SourceProgress[source=claim, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=leave, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=recruitment, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false], SourceProgress[source=timesheet, state=REQUESTED, received=0, total=null, pages=0, removed=0, lastProgressAt=null, completedAt=null, stalled=false]]
+2026-12-31T10:30:45.691+05:30  INFO 277194 --- [engagement-service] [io-47189-exec-1] [,,] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServletRegistration'
+2026-12-31T10:30:45.691+05:30  INFO 277194 --- [engagement-service] [io-47189-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServletRegistration'
+2026-12-31T10:30:45.692+05:30  INFO 277194 --- [engagement-service] [io-47189-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-31T10:30:51.406+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-1] [,2c1d915cca335adbf387334ff66e14dc,e351a6ae5fbf5fd6] c.e.e.dashboard.DashboardRebuilds        : Dashboard rebuild c0317577-0514-45a2-8ef5-d0d4b91601c3 completed leave; 0 stale rows removed
+2026-12-31T10:34:19.253+05:30  INFO 277194 --- [engagement-service] [io-47089-exec-1] [,,] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-31T10:34:19.254+05:30  INFO 277194 --- [engagement-service] [io-47089-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-31T10:34:19.260+05:30  INFO 277194 --- [engagement-service] [io-47089-exec-1] [,,] o.s.web.servlet.DispatcherServlet        : Completed initialization in 6 ms
+2026-12-31T10:48:12.500+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-1] [44b82ff0-bb93-4234-a0e8-3311d1027847,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+com.rabbitmq.client.ShutdownSignalException: connection error; protocol method: #method<connection.close>(reply-code=320, reply-text=CONNECTION_FORCED - broker forced connection closure with reason 'shutdown', class-id=0, method-id=0)
+	at com.rabbitmq.client.impl.AMQConnection.startShutdown(AMQConnection.java:1051) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.shutdown(AMQConnection.java:1041) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.handleConnectionClose(AMQConnection.java:979) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.processControlCommand(AMQConnection.java:934) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$1.processAsync(AMQConnection.java:291) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.handleCompleteInboundCommand(AMQChannel.java:193) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.handleFrame(AMQChannel.java:125) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.readFrame(AMQConnection.java:785) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.access$400(AMQConnection.java:49) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:732) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+
+2026-12-31T10:48:12.523+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-1] [44b82ff0-bb93-4234-a0e8-3311d1027847,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@59ea8f1b: tags=[[amq.ctag-NxDQxM9WNPMG7J3z-5BFIg]], channel=Cached Rabbit Channel: PublisherCallbackChannelImpl: AMQChannel(amqp://ems@127.0.0.1:45672/,1), conn: Proxy@439a0f0 Shared Rabbit Connection: SimpleConnection@2ff84e42 [delegate=amqp://ems@127.0.0.1:45672/, localPort=33166], acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:12.532+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:12.538+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitTemplate.doExecute(RabbitTemplate.java:2231) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitTemplate.execute(RabbitTemplate.java:2203) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitTemplate.execute(RabbitTemplate.java:2183) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitAdmin.getQueueInfo(RabbitAdmin.java:461) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.core.RabbitAdmin.getQueueProperties(RabbitAdmin.java:445) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer.attemptDeclarations(AbstractMessageListenerContainer.java:1982) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer.redeclareElementsIfNecessary(AbstractMessageListenerContainer.java:1946) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1512) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 12 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 17 common frames omitted
+Caused by: java.io.EOFException
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:297) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:12.541+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:17.546+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.io.EOFException
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:297) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:17.547+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-2] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@434f742d: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:17.549+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:17.551+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:17.552+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:48:17.553+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:17.554+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:22.557+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:22.558+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-3] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@501ccadd: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:22.560+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:22.561+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:48:22.562+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:22.562+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:27.566+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:27.567+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-4] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@41420d8b: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:27.568+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:27.569+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:27.569+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:48:27.569+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:27.570+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:32.572+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:32.574+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-5] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@3cfd65bb: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:32.576+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:32.577+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:32.578+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:48:32.578+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:32.579+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:37.584+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:37.585+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-6] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@6aa9ac99: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:37.586+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:37.587+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:37.588+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:48:37.588+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:42.591+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.io.EOFException
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:297) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:42.592+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-7] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@6bd186b5: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:42.593+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:42.594+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:42.595+05:30 ERROR 277194 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Failed to check/redeclare auto-delete queue(s).
+2026-12-31T10:48:42.595+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:42.595+05:30  WARN 277194 --- [engagement-service] [127.0.0.1:45672] [,,] c.r.c.impl.ForgivingExceptionHandler     : An unexpected connection driver error occurred (Exception message: Connection reset)
+2026-12-31T10:48:47.598+05:30  WARN 277194 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Consumer raised exception, processing can restart if the connection factory supports it
+
+org.springframework.amqp.AmqpIOException: java.io.IOException
+	at org.springframework.amqp.rabbit.support.RabbitExceptionTranslator.convertRabbitAccessException(RabbitExceptionTranslator.java:58) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:630) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.CachingConnectionFactory.createConnection(CachingConnectionFactory.java:741) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.createConnection(ConnectionFactoryUtils.java:252) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils$RabbitResourceFactory.createConnection(ConnectionFactoryUtils.java:326) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.doGetTransactionalResourceHolder(ConnectionFactoryUtils.java:130) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:90) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.ConnectionFactoryUtils.getTransactionalResourceHolder(ConnectionFactoryUtils.java:73) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.BlockingQueueConsumer.start(BlockingQueueConsumer.java:637) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.initialize(SimpleMessageListenerContainer.java:1513) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.listener.SimpleMessageListenerContainer$AsyncMessageProcessingConsumer.run(SimpleMessageListenerContainer.java:1345) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: java.io.IOException
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:140) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel.wrap(AMQChannel.java:136) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:437) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1402) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.ConnectionFactory.newConnection(ConnectionFactory.java:1342) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connectAddresses(AbstractConnectionFactory.java:677) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.connect(AbstractConnectionFactory.java:645) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	at org.springframework.amqp.rabbit.connection.AbstractConnectionFactory.createBareConnection(AbstractConnectionFactory.java:591) ~[spring-rabbit-4.0.8.jar!/:4.0.8]
+	... 10 common frames omitted
+Caused by: com.rabbitmq.client.ShutdownSignalException: connection error
+	at com.rabbitmq.utility.ValueOrException.getValue(ValueOrException.java:66) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.utility.BlockingValueOrException.uninterruptibleGetValue(BlockingValueOrException.java:36) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQChannel$BlockingRpcContinuation.getReply(AMQChannel.java:562) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection.start(AMQConnection.java:364) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 15 common frames omitted
+Caused by: java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.NioSocketImpl.implRead(NioSocketImpl.java:318) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl.read(NioSocketImpl.java:346) ~[na:na]
+	at java.base/sun.nio.ch.NioSocketImpl$1.read(NioSocketImpl.java:796) ~[na:na]
+	at java.base/java.net.Socket$SocketInputStream.read(Socket.java:1099) ~[na:na]
+	at java.base/java.io.BufferedInputStream.fill(BufferedInputStream.java:291) ~[na:na]
+	at java.base/java.io.BufferedInputStream.implRead(BufferedInputStream.java:325) ~[na:na]
+	at java.base/java.io.BufferedInputStream.read(BufferedInputStream.java:312) ~[na:na]
+	at java.base/java.io.DataInputStream.readUnsignedByte(DataInputStream.java:295) ~[na:na]
+	at com.rabbitmq.client.impl.Frame.readFrom(Frame.java:116) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.SocketFrameHandler.readFrame(SocketFrameHandler.java:224) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	at com.rabbitmq.client.impl.AMQConnection$MainLoop.run(AMQConnection.java:731) ~[amqp-client-5.37.1.jar!/:5.37.1]
+	... 1 common frames omitted
+
+2026-12-31T10:48:47.601+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-8] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Restarting Consumer@4ba0110d: tags=[[]], channel=null, acknowledgeMode=AUTO local queue size=0
+2026-12-31T10:48:47.605+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-9] [,,] o.s.a.r.c.CachingConnectionFactory       : Attempting to connect to: [127.0.0.1:45672]
+2026-12-31T10:48:47.612+05:30  INFO 277194 --- [engagement-service] [ntContainer#0-9] [,,] o.s.a.r.c.CachingConnectionFactory       : Created new connection: rabbitConnectionFactory#43cbc87f:15/SimpleConnection@1ea4e7e4 [delegate=amqp://ems@127.0.0.1:45672/, localPort=51306]
+2026-12-31T10:55:02.978+05:30  INFO 277194 --- [engagement-service] [tContainer#0-10] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Waiting for workers to finish.
+2026-12-31T10:55:03.009+05:30  INFO 277194 --- [engagement-service] [tContainer#0-10] [,,] o.s.a.r.l.SimpleMessageListenerContainer : Successfully waited for workers to finish.
+2026-12-31T10:55:03.013+05:30  INFO 277194 --- [engagement-service] [ionShutdownHook] [,,] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-31T10:55:03.017+05:30  INFO 277194 --- [engagement-service] [tomcat-shutdown] [,,] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-31T10:55:03.018+05:30  INFO 277194 --- [engagement-service] [ionShutdownHook] [,,] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-31T10:55:03.020+05:30  INFO 277194 --- [engagement-service] [tomcat-shutdown] [,,] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-31T10:55:03.057+05:30  INFO 277194 --- [engagement-service] [ionShutdownHook] [,,] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-31T10:55:03.060+05:30  INFO 277194 --- [engagement-service] [ionShutdownHook] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-31T10:55:03.062+05:30  INFO 277194 --- [engagement-service] [ionShutdownHook] [,,] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.

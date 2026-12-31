@@ -1,0 +1,302 @@
+{
+  "password": "Load-MLO2PqculDwgDarvix-uGG2-",
+  "year": 2027,
+  "leaveTypeId": "f9ac02c2-66b2-4a12-975d-e9296b173805",
+  "departmentId": 1,
+  "accounts": {
+    "admin": {
+      "id": 1,
+      "email": "admin@load.test",
+      "role": "SYSTEM_ADMIN",
+      "manager": null
+    },
+    "hr": {
+      "id": 2,
+      "email": "hr@load.test",
+      "role": "HR_MANAGER",
+      "manager": null
+    },
+    "mgr1": {
+      "id": 3,
+      "email": "mgr1@load.test",
+      "role": "DEPARTMENT_HEAD",
+      "manager": null
+    },
+    "mgr2": {
+      "id": 4,
+      "email": "mgr2@load.test",
+      "role": "DEPARTMENT_HEAD",
+      "manager": null
+    },
+    "mgr3": {
+      "id": 5,
+      "email": "mgr3@load.test",
+      "role": "DEPARTMENT_HEAD",
+      "manager": null
+    },
+    "mgr4": {
+      "id": 6,
+      "email": "mgr4@load.test",
+      "role": "DEPARTMENT_HEAD",
+      "manager": null
+    },
+    "mgr5": {
+      "id": 7,
+      "email": "mgr5@load.test",
+      "role": "DEPARTMENT_HEAD",
+      "manager": null
+    },
+    "emp01": {
+      "id": 8,
+      "email": "emp01@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp02": {
+      "id": 9,
+      "email": "emp02@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp03": {
+      "id": 10,
+      "email": "emp03@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp04": {
+      "id": 11,
+      "email": "emp04@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp05": {
+      "id": 12,
+      "email": "emp05@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp06": {
+      "id": 13,
+      "email": "emp06@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp07": {
+      "id": 14,
+      "email": "emp07@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp08": {
+      "id": 15,
+      "email": "emp08@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "emp09": {
+      "id": 16,
+      "email": "emp09@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp10": {
+      "id": 17,
+      "email": "emp10@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp11": {
+      "id": 18,
+      "email": "emp11@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp12": {
+      "id": 19,
+      "email": "emp12@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp13": {
+      "id": 20,
+      "email": "emp13@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp14": {
+      "id": 21,
+      "email": "emp14@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp15": {
+      "id": 22,
+      "email": "emp15@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp16": {
+      "id": 23,
+      "email": "emp16@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr2"
+    },
+    "emp17": {
+      "id": 24,
+      "email": "emp17@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp18": {
+      "id": 25,
+      "email": "emp18@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp19": {
+      "id": 26,
+      "email": "emp19@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp20": {
+      "id": 27,
+      "email": "emp20@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp21": {
+      "id": 28,
+      "email": "emp21@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp22": {
+      "id": 29,
+      "email": "emp22@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp23": {
+      "id": 30,
+      "email": "emp23@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp24": {
+      "id": 31,
+      "email": "emp24@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr3"
+    },
+    "emp25": {
+      "id": 32,
+      "email": "emp25@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp26": {
+      "id": 33,
+      "email": "emp26@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp27": {
+      "id": 34,
+      "email": "emp27@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp28": {
+      "id": 35,
+      "email": "emp28@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp29": {
+      "id": 36,
+      "email": "emp29@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp30": {
+      "id": 37,
+      "email": "emp30@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp31": {
+      "id": 38,
+      "email": "emp31@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp32": {
+      "id": 39,
+      "email": "emp32@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr4"
+    },
+    "emp33": {
+      "id": 40,
+      "email": "emp33@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp34": {
+      "id": 41,
+      "email": "emp34@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp35": {
+      "id": 42,
+      "email": "emp35@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp36": {
+      "id": 43,
+      "email": "emp36@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp37": {
+      "id": 44,
+      "email": "emp37@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp38": {
+      "id": 45,
+      "email": "emp38@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp39": {
+      "id": 46,
+      "email": "emp39@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "emp40": {
+      "id": 47,
+      "email": "emp40@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr5"
+    },
+    "overdraw1": {
+      "id": 48,
+      "email": "overdraw1@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    },
+    "overdraw2": {
+      "id": 49,
+      "email": "overdraw2@load.test",
+      "role": "EMPLOYEE",
+      "manager": "mgr1"
+    }
+  }
+}
