@@ -340,7 +340,9 @@ Fix the cause, then set `attempts = 0, next_attempt_at = now()` for those ids.
 
 1. The message is in `<service>.parked`, with `x-exception-*` headers.
 2. Open its trace or logs: the headers keep `traceparent`.
-3. Fix the cause, then move the message back with the RabbitMQ shovel or management UI.
+3. Fix the cause, then replay it with `deploy/platform/rabbitmq/tools/replay-parked.sh`, which
+   republishes to that service only, waits for the confirm and writes an audit record
+   ([rabbitmq.md, Replay](rabbitmq.md#replay)). Do not move messages by hand.
 
 ### Saga timeouts
 
