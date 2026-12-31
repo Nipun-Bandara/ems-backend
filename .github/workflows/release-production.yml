@@ -1,0 +1,285 @@
+# Production delivery and rollback (docs/release-runbook.md).
+#
+# Deploy: pushing an annotated release tag on main (release-<backend12>-<frontend12>, the command
+# the Release candidate run printed) starts it. Nothing is built:
+#   verify   the GitHub environments really are protected (required reviewers, no self-review,
+#            no admin bypass, release tags and main only: read through the API, not assumed from
+#            this file); the tag is on main and names its candidate run and the manifest hash; the
+#            manifest is the one staging verified (its promotion record, browser suite passed) and
+#            development built (every digest in GHCR from the commits it names)
+#   plan     read-only (environment production-read, no Secret access): images that change,
+#            migrations per service, schema compatibility, rollback compatibility afterwards,
+#            sealed-secret preflight, a pending or failed earlier deploy. Shown before approval.
+#   deploy   environment production: a required reviewer approves; then deploy.sh with that
+#            approval (it refuses production without one): sealed secrets, full preflight,
+#            one-shot migration Jobs, ordered rolling update, bounded smoke and operational
+#            checks, record. A failure halts; the previous release is restored automatically
+#            only when it can run on the migrated schema.
+# Rollback: run this workflow manually from main with mode=rollback (optionally naming a release
+# from the kept history). Same plan, same approval, then deploy.sh --rollback.
+name: Production
+
+on:
+  push:
+    tags: ['release-*']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: rollback (deploys start from a release tag, not from here)
+        type: choice
+        options: [rollback]
+        default: rollback
+      release:
+        description: release to roll back to (empty = the previous healthy release)
+        required: false
+
+# One production change at a time, never cancelled half-way (deploy.sh also locks in-cluster).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY_USERNAME: ${{ github.actor }}
+
+jobs:
+  verify:
+    name: Verify ${{ github.event_name == 'push' && github.ref_name || 'rollback request' }}
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release-')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # candidate and staging runs, their artifacts
+      packages: read  # every image digest in GHCR
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REGISTRY_PASSWORD: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tools
+        run: python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - name: Environment protection (GitHub API)
+        run: |
+          set -o pipefail
+          { python3 deploy/release/release.py protection production --tag-pattern 'release-*'
+            python3 deploy/release/release.py protection production-read --tag-pattern 'release-*' --no-reviewers
+          } 2>&1 | tee protection.txt
+          { echo "### Environment protection"; echo '```'; cat protection.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Release tag
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          # actions/checkout may store a tag as lightweight: fetch the annotated object itself.
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG" "+refs/heads/main:refs/remotes/origin/main"
+          python3 deploy/release/release.py verify-tag "$TAG" --out-dir input | tee input/verify-tag.txt
+          python3 deploy/release/release.py provenance input/release-manifest.json input/source.json | tee input/provenance.txt
+          { echo "### Release tag \`$TAG\`"; echo '```'; cat input/verify-tag.txt input/provenance.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-input-${{ github.run_id }}
+          path: |
+            input/
+            protection.txt
+          retention-days: 90
+          if-no-files-found: ignore
+
+  plan:
+    name: Plan (read-only, shown before approval)
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: production-read
+    permissions:
+      contents: read
+      id-token: write  # the read-only identity (rbac/production-reader.yaml) through WIF
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prerequisites
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          READER: ${{ vars.GCP_READER_SERVICE_ACCOUNT }}
+          CLUSTER: ${{ vars.GKE_CLUSTER }}
+          LOCATION: ${{ vars.GKE_LOCATION }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+        run: |
+          missing=""
+          for v in WIF_PROVIDER:GCP_WORKLOAD_IDENTITY_PROVIDER READER:GCP_READER_SERVICE_ACCOUNT CLUSTER:GKE_CLUSTER LOCATION:GKE_LOCATION PROJECT:GCP_PROJECT; do
+            [ -n "$(printenv "${v%%:*}")" ] || missing="$missing vars.${v#*:}"
+          done
+          [ -z "$missing" ] || { echo "::error title=Production prerequisites missing::set in the 'production-read' environment:$missing (docs/release-runbook.md)"; exit 1; }
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-input-${{ github.run_id }}
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_READER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: Plan
+        id: plan
+        env:
+          ENVIRONMENT: production
+          TARGET: ${{ inputs.release }}
+          PREFLIGHT: python3 deploy/release/release.py sealed-preflight production
+          PLAN_OUT: plan.md
+        run: |
+          set -o pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # Rollback: the target comes from the production record (previous, or the kept history).
+            mkdir -p input
+            python3 - "$TARGET" >input/release-manifest.json <<'EOF'
+          import json, subprocess, sys, yaml
+          ns = next(d["metadata"]["name"] for d in yaml.safe_load_all(subprocess.run(
+              ["kubectl", "kustomize", "deploy/k8s/overlays/production"], capture_output=True, text=True, check=True).stdout)
+              if d and d["kind"] == "Namespace")
+          data = json.loads(subprocess.run(["kubectl", "-n", ns, "get", "configmap", "ems-release", "-o", "json"],
+                                           capture_output=True, text=True, check=True).stdout).get("data", {})
+          if sys.argv[1]:
+              hit = [e["manifest"] for e in json.loads(data.get("history.json", "[]")) if e["release"] == sys.argv[1]]
+              if not hit:
+                  sys.exit(f"{sys.argv[1]} is not in production's kept history")
+              print(json.dumps(hit[0]))
+          elif data.get("previous.json"):
+              print(data["previous.json"])
+          else:
+              sys.exit("production records no previous release to roll back to")
+          EOF
+          fi
+          echo "release=$(python3 -c 'import json; print(json.load(open("input/release-manifest.json"))["release"])')" >>"$GITHUB_OUTPUT"
+          deploy/release/deploy.sh --plan input/release-manifest.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-plan-${{ github.run_id }}
+          path: |
+            plan.md
+            input/release-manifest.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+  deploy:
+    name: ${{ github.event_name == 'push' && 'Deploy' || 'Roll back to' }} ${{ needs.plan.outputs.release }} (approval required)
+    needs: [verify, plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Required reviewers: this job, and the cluster credentials it holds, wait for an approval.
+    environment:
+      name: production
+    permissions:
+      contents: read
+      actions: read    # this run's approvals, handed to deploy.sh
+      id-token: write  # the production deployer through WIF
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prerequisites
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOYER: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+          CLUSTER: ${{ vars.GKE_CLUSTER }}
+          LOCATION: ${{ vars.GKE_LOCATION }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          SMOKE_BOOTSTRAP: ${{ vars.EMS_SMOKE_BOOTSTRAP }}
+        run: |
+          missing=""
+          required="WIF_PROVIDER:vars.GCP_WORKLOAD_IDENTITY_PROVIDER DEPLOYER:vars.GCP_DEPLOYER_SERVICE_ACCOUNT CLUSTER:vars.GKE_CLUSTER LOCATION:vars.GKE_LOCATION PROJECT:vars.GCP_PROJECT"
+          # The smoke account exists only after the first release (EMS_SMOKE_BOOTSTRAP, docs/release-runbook.md).
+          [ "$SMOKE_BOOTSTRAP" = true ] || required="$required SMOKE_EMAIL:secrets.EMS_SMOKE_EMAIL SMOKE_PASSWORD:secrets.EMS_SMOKE_PASSWORD"
+          for v in $required; do
+            [ -n "$(printenv "${v%%:*}")" ] || missing="$missing ${v#*:}"
+          done
+          [ -z "$missing" ] || { echo "::error title=Production prerequisites missing::set in the 'production' environment:$missing (docs/release-runbook.md)"; exit 1; }
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-plan-${{ github.run_id }}
+
+      - name: Approval record
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p record
+          curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" >record/approvals.json
+          python3 deploy/release/release.py approved record/approvals.json --environment production | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 - <<'EOF' >record/production.json
+          import json, os
+          m = json.load(open("input/release-manifest.json"))
+          print(json.dumps({
+              "environment": "production", "release": m["release"], "backend": m["backend"], "frontend": m["frontend"],
+              "action": "deploy" if os.environ["GITHUB_EVENT_NAME"] == "push" else "rollback",
+              "tag": os.environ["GITHUB_REF_NAME"] if os.environ["GITHUB_EVENT_NAME"] == "push" else None,
+              "run": f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+              "actor": os.environ["GITHUB_ACTOR"], "triggering_actor": os.environ.get("GITHUB_TRIGGERING_ACTOR"),
+              "approvals": [{"by": a["user"]["login"], "state": a["state"], "comment": a.get("comment") or ""}
+                            for a in json.load(open("record/approvals.json"))],
+          }, indent=2))
+          EOF
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+          project_id: ${{ vars.GCP_PROJECT }}
+
+      - name: deploy.sh
+        env:
+          ENVIRONMENT: production
+          APPROVAL_FILE: record/approvals.json
+          PROMOTION_FILE: record/production.json
+          SMOKE_OPS: "true"
+          ROLLOUT_TIMEOUT: 600s
+          SMOKE_TIMEOUT: "300"
+          EMS_SMOKE_EMAIL: ${{ secrets.EMS_SMOKE_EMAIL }}
+          EMS_SMOKE_PASSWORD: ${{ secrets.EMS_SMOKE_PASSWORD }}
+          SMOKE_BOOTSTRAP: ${{ vars.EMS_SMOKE_BOOTSTRAP }}
+          TARGET: ${{ inputs.release }}
+          RELEASE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -o pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            deploy/release/deploy.sh input/release-manifest.json 2>&1 | tee record/deploy.log
+          else
+            # Empty TARGET: the previous healthy release, as the plan showed.
+            deploy/release/deploy.sh --rollback ${TARGET:+"$TARGET"} 2>&1 | tee record/deploy.log
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-record-${{ github.run_id }}
+          path: record/
+          retention-days: 90

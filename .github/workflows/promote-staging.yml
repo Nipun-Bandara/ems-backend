@@ -192,7 +192,7 @@ jobs:
           deploy/release/deploy.sh promotion/release-manifest.json 2>&1 | tee deploy.log
           echo "base_url=${SMOKE_BASE_URL:-https://$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c '
           import sys, yaml
-          print(next(d["data"]["PUBLIC_HOST"] for d in yaml.safe_load_all(sys.stdin) if d and d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("ems-endpoints")))')}" >>"$GITHUB_OUTPUT"
+          print(next(d["data"]["PUBLIC_HOST"] for d in yaml.safe_load_all(sys.stdin.read()) if d and d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("ems-endpoints")))')}" >>"$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -341,14 +341,14 @@ jobs:
           set -o pipefail
           python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet 'PyYAML==6.0.2'
           mkdir -p rehearsal
-          ns=$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c 'import sys,yaml; print(next(d["metadata"]["name"] for d in yaml.safe_load_all(sys.stdin) if d and d["kind"]=="Namespace"))')
+          ns=$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c 'import sys,yaml; print(next(d["metadata"]["name"] for d in yaml.safe_load_all(sys.stdin.read()) if d and d["kind"]=="Namespace"))')
           kubectl -n "$ns" get configmap ems-release -o 'jsonpath={.data.current\.json}' >rehearsal/original.json
           kubectl -n "$ns" get configmap ems-release -o 'jsonpath={.data.previous\.json}' >rehearsal/target.json
           [ -s rehearsal/original.json ] && [ -s rehearsal/target.json ] \
             || { echo "::error title=Nothing to rehearse::staging has no current and previous release recorded"; exit 1; }
           host=$(kubectl kustomize deploy/k8s/overlays/staging | python3 -c '
           import sys, yaml
-          print(next(d["data"]["PUBLIC_HOST"] for d in yaml.safe_load_all(sys.stdin) if d and d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("ems-endpoints")))')
+          print(next(d["data"]["PUBLIC_HOST"] for d in yaml.safe_load_all(sys.stdin.read()) if d and d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("ems-endpoints")))')
           {
             echo "base_url=${SMOKE_BASE_URL:-https://$host}"
             echo "frontend_sha=$(python3 -c 'import json; print(json.load(open("rehearsal/target.json"))["frontend"]["sha"])')"

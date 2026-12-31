@@ -1,0 +1,114 @@
+# The production release reader: what the pre-approval plan of a production release may see
+# (docs/release-runbook.md). Applied once by a cluster administrator, next to the production
+# deployer (deploy/release/rbac/deployer.yaml with the production names):
+#
+#   sed "s/GCP_PROJECT/<project-id>/" deploy/release/rbac/production-reader.yaml | kubectl apply -f -
+#
+# The subject is a Google service account of its own, reached through Workload Identity
+# Federation only from the GitHub environment `production-read` (no reviewers, release tags and
+# main only). It runs before anyone approves, so it can change nothing and read no Secret: the
+# release record and lock (ConfigMaps), the running Deployments and pods, and the SealedSecrets'
+# sync status (encrypted data only) for `release.py sealed-preflight production`.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-release-reader
+  namespace: ems-production
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, pods, services]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list]
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-release-reader
+  namespace: ems-production
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-release-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-release-reader@GCP_PROJECT.iam.gserviceaccount.com
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-release-reader
+  namespace: ems-production-postgres
+rules:
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-release-reader
+  namespace: ems-production-postgres
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-release-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-release-reader@GCP_PROJECT.iam.gserviceaccount.com
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-release-reader
+  namespace: ems-production-rabbitmq
+rules:
+  - apiGroups: [bitnami.com]
+    resources: [sealedsecrets]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-release-reader
+  namespace: ems-production-rabbitmq
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-release-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-release-reader@GCP_PROJECT.iam.gserviceaccount.com
+---
+# The sealed-secrets controller's availability (kube-system), nothing else there.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ems-release-reader-controller
+  namespace: kube-system
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [sealed-secrets-controller]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ems-release-reader-controller
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ems-release-reader-controller
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: ems-release-reader@GCP_PROJECT.iam.gserviceaccount.com

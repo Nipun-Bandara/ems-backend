@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ems-frontend-assets
+  labels:
+    app.kubernetes.io/name: ems-frontend-assets
+    app.kubernetes.io/component: frontend-assets
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ems-frontend-assets
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ems-frontend-assets
+        app.kubernetes.io/component: frontend-assets
+    spec:
+      serviceAccountName: ems-frontend-assets
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      # The previous build first, then this one: same names are the same content (hashed).
+      initContainers:
+        - name: previous
+          image: ems/ems-frontend-previous
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "mkdir -p /assets/_next/static && cp -R /app/.next/static/. /assets/_next/static/"]
+          resources: &copy-resources
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext: &locked-down
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: assets
+              mountPath: /assets
+        - name: current
+          image: ems/ems-frontend
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "mkdir -p /assets/_next/static && cp -R /app/.next/static/. /assets/_next/static/"]
+          resources: *copy-resources
+          securityContext: *locked-down
+          volumeMounts:
+            - name: assets
+              mountPath: /assets
+      containers:
+        - name: server
+          image: ems/ems-frontend
+          imagePullPolicy: IfNotPresent
+          command: ["node", "/srv/serve.js"]
+          ports:
+            - name: http
+              containerPort: 3000
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 1
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          securityContext: *locked-down
+          volumeMounts:
+            - name: assets
+              mountPath: /assets
+              readOnly: true
+            - name: server
+              mountPath: /srv
+              readOnly: true
+      volumes:
+        - name: assets
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: server
+          configMap:
+            name: ems-frontend-assets
