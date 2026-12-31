@@ -1,0 +1,16 @@
+{"t":1798691512.665,"event":"stack up"}
+{"t":1798691636.505,"event":"seeded; sampler started"}
+{"t":1798691636.507,"event":"login run"}
+{"t":1798691756.918,"event":"k6 login finished (exit 0)"}
+{"t":1798691756.923,"event":"mixed baseline"}
+{"t":1798692390.152,"event":"k6 mixed-baseline finished (exit 0)"}
+{"t":1798692390.157,"event":"checks baseline"}
+{"t":1798692396.977,"event":"mixed disruption"}
+{"t":1798692636.980,"event":"broker stop (rabbitmqctl stop_app: connections close, durable queues kept)"}
+{"t":1798692669.501,"event":"broker start"}
+{"t":1798692819.506,"event":"notification worker killed (SIGKILL)"}
+{"t":1798692850.537,"event":"notification worker starting"}
+{"t":1798692863.463,"event":"notification worker ready"}
+{"t":1798693028.274,"event":"k6 mixed-disruption finished (exit 99)"}
+{"t":1798693028.276,"event":"checks disruption"}
+{"t":1798693041.031,"event":"report"}

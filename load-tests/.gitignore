@@ -1,0 +1,6 @@
+# Seed output (generated test password), service logs and pids of the disposable stack.
+.state/
+# Sessions stay local, except the two that docs/performance.md quotes.
+results/*
+!results/20261231T043152Z/
+!results/20261231T045918Z/
