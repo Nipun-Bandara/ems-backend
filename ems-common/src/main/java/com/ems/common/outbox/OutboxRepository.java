@@ -1,8 +1,10 @@
 package com.ems.common.outbox;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,6 +32,28 @@ public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
                     FOR UPDATE SKIP LOCKED
                     """, nativeQuery = true)
     List<OutboxEvent> claimDue(@Param("maxAttempts") int maxAttempts, @Param("batchSize") int batchSize);
+
+    /**
+     * Makes the given events due now, for {@link OutboxPoller} once the broker is reachable
+     * again: they failed only because no connection could be opened, so the backoff they
+     * picked up during the outage no longer protects anything.
+     *
+     * <p>Only rows still pending and not exhausted are touched, and rows another instance
+     * holds right now are skipped rather than waited for ({@code SKIP LOCKED}): that instance
+     * is publishing them.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+                    UPDATE outbox_event SET next_attempt_at = now()
+                    WHERE id IN (
+                        SELECT id FROM outbox_event
+                        WHERE id IN (:ids)
+                          AND sent_at IS NULL
+                          AND attempts < :maxAttempts
+                          AND next_attempt_at > now()
+                        FOR UPDATE SKIP LOCKED)
+                    """, nativeQuery = true)
+    int makeDueNow(@Param("ids") Collection<UUID> ids, @Param("maxAttempts") int maxAttempts);
 
     /** Events still owed to the broker and still being retried. Read by {@link OutboxMetrics}. */
     @Query(

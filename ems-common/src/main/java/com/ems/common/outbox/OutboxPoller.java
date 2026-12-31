@@ -9,6 +9,9 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -30,6 +33,13 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Delivery is at-least-once by design. A crash between the broker accepting a message
  * and the transaction committing leaves {@code sent_at} null and the event is published
  * again — which is why consumers get {@link IdempotentConsumer}.
+ *
+ * <p>A row that fails because no connection to the broker could be opened backs off like
+ * any other failure, so an outage costs it few attempts. But that backoff says nothing about
+ * the row, only about the broker: once this instance publishes again, or finds that a
+ * connection opens, the rows it backed off for that reason are made due at once instead of
+ * waiting out up to {@code backoff-max} more (docs/performance.md). The poller remembers
+ * them in memory; after a restart they simply wait out their backoff.
  */
 public class OutboxPoller {
 
@@ -45,6 +55,19 @@ public class OutboxPoller {
     }
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPoller.class);
+
+    /**
+     * How many rows backed off for an unreachable broker this instance remembers. An outage
+     * adds at most one per pass, so this is hours of outage; past it, rows wait out their
+     * backoff as before.
+     */
+    static final int MAX_REMEMBERED = 10_000;
+
+    /** Chunk size for {@link OutboxRepository#makeDueNow}, to keep the IN list bounded. */
+    private static final int RELEASE_CHUNK = 1_000;
+
+    /** Rows this instance backed off only because the broker was unreachable. */
+    private final Set<UUID> backedOffForOutage = ConcurrentHashMap.newKeySet();
 
     private final OutboxRepository repository;
     private final RabbitTemplate rabbitTemplate;
@@ -89,17 +112,27 @@ public class OutboxPoller {
     public void publishPending() {
         List<OutboxEvent> due = repository.claimDue(properties.getMaxAttempts(), properties.getBatchSize());
         if (due.isEmpty()) {
+            // Nothing due, but rows held back by an outage may be waiting on a broker that is
+            // back. One connection check per pass, as an outage already costs.
+            if (!backedOffForOutage.isEmpty() && brokerReachable()) {
+                releaseBackedOff();
+            }
             return;
         }
+        // Whatever happens to these rows now sets their state afresh.
+        due.forEach(event -> backedOffForOutage.remove(event.getId()));
 
         int sent = 0;
         int tried = 0;
+        boolean unreachable = false;
         for (OutboxEvent event : due) {
             tried++;
             Outcome outcome = publish(event);
             if (outcome == Outcome.SENT) {
                 sent++;
             } else if (outcome == Outcome.BROKER_UNREACHABLE) {
+                remember(event);
+                unreachable = true;
                 // No connection could be opened, so every other row would fail the same way,
                 // each after its own connect timeout. Stop here: the failed row has backed
                 // off, the rest are left untouched (attempts unchanged) for the next pass.
@@ -111,7 +144,47 @@ public class OutboxPoller {
         if (tried < due.size()) {
             log.warn("Broker unreachable; left {} claimed outbox events for the next pass", due.size() - tried);
         }
+        if (sent > 0 && !unreachable && !backedOffForOutage.isEmpty()) {
+            releaseBackedOff();
+        }
         log.debug("Outbox pass published {} of {} claimed events", sent, due.size());
+    }
+
+    private void remember(OutboxEvent event) {
+        if (backedOffForOutage.size() < MAX_REMEMBERED) {
+            backedOffForOutage.add(event.getId());
+        }
+    }
+
+    /** Opens (or reuses) a connection and a channel without publishing anything. */
+    private boolean brokerReachable() {
+        try {
+            rabbitTemplate.execute(channel -> channel.isOpen());
+            return true;
+        } catch (RuntimeException ex) {
+            log.debug("Broker still unreachable: {}", ex.toString());
+            return false;
+        }
+    }
+
+    /**
+     * Makes the remembered rows due now; the next pass publishes them. Runs in the pass's
+     * transaction, after its own rows were flushed, and none of them is in the set.
+     */
+    private void releaseBackedOff() {
+        List<UUID> ids = List.copyOf(backedOffForOutage);
+        int released = 0;
+        for (int from = 0; from < ids.size(); from += RELEASE_CHUNK) {
+            released += repository.makeDueNow(
+                    ids.subList(from, Math.min(ids.size(), from + RELEASE_CHUNK)), properties.getMaxAttempts());
+        }
+        ids.forEach(backedOffForOutage::remove);
+        log.info("Broker reachable again; made {} outbox events that backed off during the outage due now", released);
+    }
+
+    /** For tests: rows waiting on the broker rather than on their own backoff. */
+    int rememberedForOutage() {
+        return backedOffForOutage.size();
     }
 
     private enum Outcome {
@@ -151,13 +224,21 @@ public class OutboxPoller {
                     properties.getMaxAttempts(),
                     event.getNextAttemptAt(),
                     ex);
-            // Refused or unroutable (connect), or accepted but never answering the handshake
-            // (timeout): either way no connection was opened.
-            return ex instanceof org.springframework.amqp.AmqpConnectException
-                            || ex instanceof org.springframework.amqp.AmqpTimeoutException
-                    ? Outcome.BROKER_UNREACHABLE
-                    : Outcome.FAILED;
+            return isBrokerUnreachable(ex) ? Outcome.BROKER_UNREACHABLE : Outcome.FAILED;
         }
+    }
+
+    /**
+     * Whether a failure says the broker cannot be talked to at all, rather than something
+     * about this row: refused or unroutable (connect); accepted but never answering the
+     * handshake (timeout); or accepted and then reset or closed, which is what a stopped
+     * broker looks like behind a port proxy or load balancer (I/O). A message that cannot be
+     * built or converted is none of these.
+     */
+    static boolean isBrokerUnreachable(RuntimeException ex) {
+        return ex instanceof org.springframework.amqp.AmqpConnectException
+                || ex instanceof org.springframework.amqp.AmqpTimeoutException
+                || ex instanceof org.springframework.amqp.AmqpIOException;
     }
 
     /** Publish attempts by outcome and event type; both are small, fixed sets. */
