@@ -82,6 +82,30 @@ class OutboxBrokerOutageTest {
     }
 
     @Test
+    void brokerBehindAProxyThatResetsCostsOneAttemptPerPass() throws Exception {
+        // What a stopped broker looks like behind Docker's port mapping or a load balancer:
+        // the connection is accepted and then dropped before the handshake.
+        var proxy = new ServerSocket(0);
+        closeables.add(proxy);
+        Thread.ofVirtual().start(() -> {
+            try {
+                while (true) {
+                    Socket s = proxy.accept();
+                    s.setSoLinger(true, 0); // close with a reset
+                    s.close();
+                }
+            } catch (java.io.IOException ignored) {
+                // closed by the test
+            }
+        });
+
+        var outcome = runPasses(proxy.getLocalPort(), 3, Duration.ofSeconds(2));
+
+        assertThat(outcome.failedPublishes).as("one attempt per pass").isEqualTo(3);
+        assertThat(outcome.events.stream().filter(e -> e.getAttempts() == 0)).hasSize(97);
+    }
+
+    @Test
     void backoffWithJitterNeverExceedsTheCeilingAndSpreadsRows() {
         var props = new OutboxProperties();
         Instant now = Instant.parse("2026-12-26T00:00:00Z");

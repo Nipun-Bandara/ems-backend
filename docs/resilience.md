@@ -107,13 +107,23 @@ does not spend 60s per job waiting on a provider that is known to be down.
   `MessagingDefaultsEnvironmentPostProcessor`; Spring AMQP's default is 60s).
 - `OutboxPoller` stops a pass at the first row whose publish could not open a connection
   (`AmqpConnectException` for refused or unroutable, `AmqpTimeoutException` for a broker that
-  accepts TCP and never completes the handshake). That row backs off; the rest of the claimed
+  accepts TCP and never completes the handshake, `AmqpIOException` for a connection accepted
+  and then reset, which is how a stopped broker looks behind Docker's port mapping or a load
+  balancer). That row backs off; the rest of the claimed
   batch is left untouched, attempts unchanged, for the next pass. Before this, a broker that
   dropped packets cost a full timeout per row, 100 rows per pass, on the shared scheduler
   thread.
 - Outbox backoff now has jitter: each wait is shortened by up to 20% at random
   (`ems.outbox.backoff-jitter`), so rows that failed together do not all come due together
   when the broker returns. The ceiling (5 min) and `max-attempts` (10) are unchanged.
+- A row that backed off only because the broker was unreachable is made due again as soon as
+  that instance publishes successfully, or, with nothing due, finds that a connection opens
+  (one check per pass, the same cost as before). Before this, the oldest rows of an outage
+  waited out up to 32 s of further backoff after the broker returned: the load test's
+  approval-to-notice p95 was 33 s after a 32 s broker stop (docs/performance.md on
+  `chore/load-test`). Rows that failed for another reason keep their backoff, and attempts
+  and exhaustion are unchanged. The poller remembers these rows in memory (at most 10,000);
+  after a restart they wait out their backoff as before.
 
 ## Retry layers, and why they do not multiply
 
@@ -200,6 +210,8 @@ sum(rate(http_server_requests_seconds_count{application="api-gateway",status="50
 | Broker refused: 3 passes over 100 pending rows make 3 publish attempts; 97 rows untouched | `ems-common` `OutboxBrokerOutageTest` | Pass |
 | Broker accepts TCP and never answers: one pass makes one attempt, not 100 | `OutboxBrokerOutageTest` | Pass (failed before the `AmqpTimeoutException` case was added: about 5s per row) |
 | Jittered backoff stays under the 5 min ceiling and spreads rows | `OutboxBrokerOutageTest` | Pass |
+| Broker accepts and resets the connection (a port proxy in front of a stopped broker): 3 passes make 3 attempts, 97 rows untouched | `OutboxBrokerOutageTest` | Pass (before `AmqpIOException` counted as unreachable, every claimed row was attempted and backed off) |
+| Real PostgreSQL and RabbitMQ, `rabbitmqctl stop_app`, backoff 60 s: a lone backed-off row is published on the second pass after the broker returns, with no attempts spent while it was down; rows backed off during an outage follow the first successful publish; a row that failed for another reason keeps its backoff; two pollers publish 250 rows exactly once across an outage | `ems-common` `OutboxRecoveryIntegrationTest` | Pass |
 | A silent SMTP relay: each send fails within the JavaMail timeouts; after 5 the breaker opens, sends are refused in under 100ms with no new connection; state and not-permitted metrics recorded | `notification-service` `GuardedMailSenderTest` | Pass |
 | Breaker recovers after the wait once trial sends succeed; message errors never open it; bulkhead turns a third concurrent send away fast without counting against the relay | `GuardedMailSenderTest` | Pass |
 | With the breaker open a leave notification stays pending without a relay call; after recovery it is sent exactly once and marked sent | `LeaveNotificationDeliveryTest` | Pass |

@@ -320,8 +320,10 @@ Events are committed but not reaching RabbitMQ:
 1. Check `EmsBrokerUnreachable` and `docker compose ps rabbitmq`.
 2. Check the service's "Could not publish outbox event" warnings in Loki.
 
-Requests keep succeeding. Once the broker is back, delivery resumes with backoff (at most 5
-minutes between attempts), and the alert clears when the backlog drains.
+Requests keep succeeding. Once the broker is back, each instance's poller notices within a
+pass (2 s) and publishes the backlog, including rows that backed off during the outage; rows
+of an instance that restarted meanwhile wait out their backoff (at most 5 minutes). The alert
+clears when the backlog drains.
 
 ### Outbox exhausted
 
@@ -380,8 +382,8 @@ management port.
    docker start ems-rabbitmq
    ```
 
-6. The poller's next attempt publishes the backlog (at most 5 minutes later, because of the
-   backoff), the age drops to 0, and both alerts resolve.
+6. Within a pass or two of the broker returning the poller publishes the backlog, the age
+   drops to 0, and both alerts resolve.
 
 ## One trace: gateway → leave workflow → RabbitMQ → notification
 
